@@ -1,0 +1,17 @@
+{"question": "How much does the Growth plan cost per month?", "expected_sources": ["pricing.md"]}
+{"question": "Does the Starter plan include single sign-on?", "expected_sources": ["pricing.md"]}
+{"question": "What discount do I get for paying annually?", "expected_sources": ["pricing.md"]}
+{"question": "How are overage events billed?", "expected_sources": ["pricing.md"]}
+{"question": "Can I get a refund on an annual plan?", "expected_sources": ["refunds.md"]}
+{"question": "What happens to my data after I cancel?", "expected_sources": ["refunds.md"]}
+{"question": "Is Lumen SOC 2 certified?", "expected_sources": ["security.md"]}
+{"question": "How often are encryption keys rotated?", "expected_sources": ["security.md"]}
+{"question": "What is the bug bounty reward for critical findings?", "expected_sources": ["security.md"]}
+{"question": "What does error LMN-422 mean?", "expected_sources": ["api.md"]}
+{"question": "What is the API rate limit on the Growth plan?", "expected_sources": ["api.md"]}
+{"question": "How are webhook payloads signed?", "expected_sources": ["api.md"]}
+{"question": "Which server-side SDKs are available?", "expected_sources": ["onboarding.md"]}
+{"question": "How fast does support respond to Growth customers?", "expected_sources": ["onboarding.md"]}
+{"question": "Does Lumen offer a mobile app for iOS?", "expected_sources": [], "answerable": false}
+{"question": "Who is the CEO of Lumen Analytics?", "expected_sources": [], "answerable": false}
+{"question": "What is the weather in Paris today?", "expected_sources": [], "answerable": false}
