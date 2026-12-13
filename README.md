@@ -123,20 +123,33 @@ No GPU? [`notebooks/train_on_colab.ipynb`](notebooks/train_on_colab.ipynb) runs 
 
 ## Results
 
-### Fine-tuning: does a 135M model learn the task? (17 held-out golden questions, M-series Mac)
+### Every model on the same test (17 held-out questions, 8 GB MacBook, all free)
 
-| answer model | answer accuracy | citation precision | refusal accuracy | p50 latency | $/1k queries |
-|---|---|---|---|---|---|
-| extractive baseline (no LLM) | 0.76 | 1.00 | 0.76 | 0 ms | $0 |
-| SmolLM2-135M-Instruct (base) | 0.06 | n/a (never cites) | 0.82 | 231 ms | $0 |
-| **SmolLM2-135M + LoRA SFT (this repo)** | **0.53** | **1.00** | 0.82 | 404 ms | $0 |
+| answer model | answer accuracy | citation precision | refusal accuracy | p50 latency |
+|---|---|---|---|---|
+| extractive baseline (no model) | 0.76 | 1.00 | 0.76 | 0 ms |
+| SmolLM2-135M-Instruct (base) | 0.06 | n/a (never cites) | 0.82 | 213 ms |
+| **135M + LoRA SFT (this repo)** | **0.65** | **1.00** | 0.82 | 319 ms |
+| 135M + SFT + DPO | 0.47 | 1.00 | 0.82 | 449 ms |
+| 135M distilled from 360M (no SFT) | 0.06 | n/a | 0.82 | 982 ms |
+| Qwen2.5-1.5B-Instruct (11× bigger, not fine-tuned) | 0.35 | 0.50 | 0.82 | 1314 ms |
+| **cascade: 135M SFT+DPO → Qwen 1.5B** | **0.65** | 0.83 | 0.82 | 958 ms (47% escalated) |
 
-LoRA SFT on 43 hand-written examples (3 epochs, r=16 on all attention + MLP projections: 4.9M trainable parameters, 3.5% of the model) took the base model from
-almost never producing a usable, cited answer to answering half the questions with valid citations. Training loss
-fell from 1.99 to 0.54 and token accuracy rose from 57% to 88%. Refusal accuracy didn't move: that is DPO's job (the
-preference pairs target exactly this), and the cascade router sends the uncertain cases to a bigger model. Run
-`ragforge bench --backends ...,claude,cascade` with an API key to add the frontier-model and cascade rows. A
-135M model is deliberately tiny so this runs on a laptop; with the Colab notebook, swap in a 0.5-1.5B base.
+What this shows, including what didn't work:
+
+- **Fine-tuning beats size.** The 135M model went from 6% to 65% with LoRA SFT on 43 examples (3.5% of weights
+  trained; loss 1.99 → 0.54). An off-the-shelf model 11× bigger scores 35% and cites the right file only half the time.
+- **DPO hit its training target but hurt the benchmark.** Preference accuracy went 50% → 100% on the training
+  pairs, yet answer accuracy fell from 65% to 47%. With ~40 pairs it over-fitted to *how* the pairs differ rather than
+  to being right. More and harder pairs, or a lower β, are the next experiment. This is why you benchmark after every stage.
+- **Distillation needs a teacher that knows the task.** The 360M teacher was never fine-tuned on this format, so
+  the student learned nothing usable (6%). The fix is to distill from the SFT'd model, not the raw one.
+- **The cascade matches the best small model while sending only half the traffic to the big one.** That's the cost
+  lever: in production the expensive model only sees the questions the cheap one is unsure about.
+- **Refusals didn't move** for any model, because the relevance guard handles most unanswerable questions before a
+  model is called. The remaining misses are questions that *look* answerable.
+
+Reproduce: `uv run ragforge bench --adapter runs/sft-smollm2-135m --dpo-adapter runs/dpo-smollm2-135m --backends offline,local,local-sft,local-dpo,local-distill,local-large,cascade`
 
 ### Quantization (SmolLM2-135M, CPU)
 

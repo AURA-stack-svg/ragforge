@@ -41,7 +41,7 @@ footer{color:var(--muted);font-size:14px;margin-top:60px;border-top:1px solid va
   <h1>RAGForge</h1>
   <p class="lede">A question-answering system over company documents that cites its sources, plus the full pipeline to <b>build,
   fine-tune, align, compress and serve your own small model</b> for it, then measure whether it beats the big ones. Everything runs free on a laptop.</p>
-  <div class="pills" id="pills"><span class="pill">Fine-tuning: answer accuracy <b id="p-acc">6% → …</b></span><span class="pill">DPO preference accuracy <b>50% → 100%</b></span><span class="pill">int8 weights <b>2.4× smaller</b>, &lt;1% quality loss</span><span class="pill">Cost <b>$0</b></span></div>
+  <div class="pills" id="pills"><span class="pill">Fine-tuning: answer accuracy <b id="p-acc">6% → …</b></span><span class="pill">Fine-tuned 135M vs an 11× bigger model <b>65% vs 35%</b></span><span class="pill">int8 weights <b>2.4× smaller</b>, &lt;1% quality loss</span><span class="pill">Cost <b>$0</b></span></div>
   <a class="btn" href="https://github.com/AURA-stack-svg/ragforge">View the code</a>
   <a class="btn ghost" href="#compare">Compare the models</a>
   <a class="btn ghost" href="#search">Try the search</a>
@@ -151,7 +151,7 @@ function barChart(id,rows){const host=document.getElementById(id),W=640,rowH=34,
  host.querySelectorAll(".bar").forEach(b=>{b.onmousemove=e=>{const r=rows[+b.dataset.i],box=svg.getBoundingClientRect();tip.style.display="block";tip.innerHTML=r.tip;tip.style.left=(e.clientX-box.left+12)+"px";tip.style.top=(e.clientY-box.top-10)+"px"};b.onmouseleave=()=>tip.style.display="none"})}
 
 const LABEL={"extractive-baseline":"No model (copy the top passage)","SmolLM2-135M-Instruct":"SmolLM2-135M, base","SmolLM2-135M-Instruct+sft-smollm2-135m":"135M + LoRA SFT","SmolLM2-135M-Instruct+sft-smollm2-135m+dpo-smollm2-135m":"135M + SFT + DPO","SmolLM2-135M-Instruct+distill-360m-to-135m":"135M distilled from 360M","Qwen2.5-1.5B-Instruct":"Qwen2.5-1.5B (11× bigger)"};
-const nice=n=>LABEL[n]||(n.startsWith("cascade")?"Cascade: 135M SFT → Qwen 1.5B":n);
+const nice=n=>LABEL[n]||(n.startsWith("cascade")?"Cascade: 135M SFT+DPO → Qwen 1.5B":n);
 fetch("sft_curve.json").then(r=>r.json()).then(d=>{lineChart("c-sft",d.map(p=>[p[0],p[1]]),{y1:2.2});lineChart("c-acc",d.map(p=>[p[0],p[2]]),{y0:0.5,y1:1,fmt:v=>Math.round(v*100)+"%"})});
 fetch("dpo_curve.json").then(r=>r.json()).then(d=>lineChart("c-dpo",d.map(p=>[p[0],p[2]]),{y0:0,y1:1,fmt:v=>Math.round(v*100)+"%"}));
 fetch("answers.json").then(r=>r.json()).then(({metrics,answers})=>{
@@ -161,7 +161,7 @@ fetch("answers.json").then(r=>r.json()).then(({metrics,answers})=>{
  document.getElementById("bench-table").innerHTML=`<tr>${cols.map(c=>`<th>${c.replace(/_/g," ")}</th>`).join("")}</tr>`+metrics.map(m=>`<tr>${cols.map(c=>`<td class="${c==="backend"?"":"n"}">${c==="backend"?esc(nice(m[c])):esc(m[c]??"–")}</td>`).join("")}</tr>`).join("");
  const base=metrics.find(m=>m.backend==="SmolLM2-135M-Instruct"),sft=metrics.find(m=>m.backend.endsWith("sft-smollm2-135m"));
  if(base&&sft)document.getElementById("p-acc").textContent=`${Math.round(base.answer_accuracy*100)}% → ${Math.round(sft.answer_accuracy*100)}%`;
- document.getElementById("bench-note").textContent="Answer accuracy: an answerable question counts only if the model answered and cited the right document; an unanswerable one counts only if it refused. The no-model baseline copies the top search result, so it never cites wrongly, but it can't reason about what's missing.";
+ document.getElementById("bench-note").innerHTML="<b>What it shows.</b> Fine-tuning beats size: the 135M model jumps from 6% to 65% and beats an untuned model 11× bigger. <b>Honest misses:</b> DPO reached 100% on its training pairs but lowered test accuracy to 47% (over-fitted on ~40 pairs), and distilling from a teacher that was never fine-tuned taught the student nothing. The cascade matches the best small model while sending only 47% of questions to the big one. Answer accuracy counts an answerable question only if the model answered and cited the right document, and an unanswerable one only if it refused.";
  const names=Object.keys(answers),qsel=document.getElementById("q");answers[names[0]].forEach((r,i)=>qsel.insertAdjacentHTML("beforeend",`<option value="${i}">${esc(r.question)}${r.expected_answerable?"":"  (not in the docs)"}</option>`));
  const show=()=>{const i=+qsel.value;document.getElementById("answers").innerHTML=names.map(n=>{const r=answers[n][i],ok=r.expected_answerable?(r.predicted_answerable&&r.cited&&r.cited.length):!r.predicted_answerable;
    return `<div class="ans"><div class="who"><span>${esc(nice(n))}</span><span class="badge ${ok?"ok":"bad"}">${ok?"✓ correct behaviour":"✗ wrong"}</span></div>${esc(r.answer).slice(0,420)}${r.cited&&r.cited.length?`<div class="file" style="margin-top:6px">cited: ${r.cited.map(esc).join(", ")}</div>`:""}</div>`}).join("")};

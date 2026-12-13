@@ -1,0 +1,1025 @@
+{
+ "metrics": [
+  {
+   "backend": "extractive-baseline",
+   "refusal_accuracy": 0.765,
+   "citation_precision": 1.0,
+   "faithfulness": null,
+   "answer_accuracy": 0.765,
+   "p50_ms": 0,
+   "usd_per_1k": 0.0
+  },
+  {
+   "backend": "SmolLM2-135M-Instruct",
+   "refusal_accuracy": 0.824,
+   "citation_precision": null,
+   "faithfulness": null,
+   "answer_accuracy": 0.059,
+   "p50_ms": 213,
+   "usd_per_1k": 0.0
+  },
+  {
+   "backend": "SmolLM2-135M-Instruct+sft-smollm2-135m",
+   "refusal_accuracy": 0.824,
+   "citation_precision": 1.0,
+   "faithfulness": null,
+   "answer_accuracy": 0.647,
+   "p50_ms": 319,
+   "usd_per_1k": 0.0
+  },
+  {
+   "backend": "SmolLM2-135M-Instruct+sft-smollm2-135m+dpo-smollm2-135m",
+   "refusal_accuracy": 0.824,
+   "citation_precision": 1.0,
+   "faithfulness": null,
+   "answer_accuracy": 0.471,
+   "p50_ms": 449,
+   "usd_per_1k": 0.0
+  },
+  {
+   "backend": "SmolLM2-135M-Instruct+distill-360m-to-135m",
+   "refusal_accuracy": 0.824,
+   "citation_precision": null,
+   "faithfulness": null,
+   "answer_accuracy": 0.059,
+   "p50_ms": 982,
+   "usd_per_1k": 0.0
+  },
+  {
+   "backend": "Qwen2.5-1.5B-Instruct",
+   "refusal_accuracy": 0.824,
+   "citation_precision": 0.5,
+   "faithfulness": null,
+   "answer_accuracy": 0.353,
+   "p50_ms": 1314,
+   "usd_per_1k": 0.0
+  },
+  {
+   "backend": "cascade(SmolLM2-135M-Instruct+sft-smollm2-135m+dpo-smollm2-135m->Qwen2.5-1.5B-Instruct)",
+   "refusal_accuracy": 0.824,
+   "citation_precision": 0.833,
+   "faithfulness": null,
+   "answer_accuracy": 0.647,
+   "p50_ms": 958,
+   "usd_per_1k": 0.0,
+   "escalation_rate": 0.467
+  }
+ ],
+ "answers": {
+  "extractive-baseline": [
+   {
+    "question": "How much does the Growth plan cost per month?",
+    "answer": "The Growth plan costs $199 per month and includes 15 seats, 20 million tracked events per month and 13 months of data retention. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "Does the Starter plan include single sign-on?",
+    "answer": "Starter does not include single sign-on. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "What discount do I get for paying annually?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": true,
+    "predicted_answerable": false,
+    "cited": []
+   },
+   {
+    "question": "How are overage events billed?",
+    "answer": "Events above the plan limit are billed at $0.40 per additional 10,000 events. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "Can I get a refund on an annual plan?",
+    "answer": "Annual plans can be refunded on a pro-rata basis if cancelled within the first 60 days. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "refunds.md"
+    ]
+   },
+   {
+    "question": "What happens to my data after I cancel?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": true,
+    "predicted_answerable": false,
+    "cited": []
+   },
+   {
+    "question": "Is Lumen SOC 2 certified?",
+    "answer": "Lumen Analytics is SOC 2 Type II certified and the report is renewed every year. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "How often are encryption keys rotated?",
+    "answer": "Encryption keys are rotated every 90 days. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "What is the bug bounty reward for critical findings?",
+    "answer": "Lumen runs a bug bounty program with rewards up to $10,000 for critical findings. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "What does error LMN-422 mean?",
+    "answer": "Error LMN-403 means the token does not have permission for the workspace. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "api.md"
+    ]
+   },
+   {
+    "question": "What is the API rate limit on the Growth plan?",
+    "answer": "The API allows 100 requests per minute on Starter, 1,000 requests per minute on Growth and 5,000 requests per minute on Enterprise. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "api.md"
+    ]
+   },
+   {
+    "question": "How are webhook payloads signed?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": true,
+    "predicted_answerable": false,
+    "cited": []
+   },
+   {
+    "question": "Which server-side SDKs are available?",
+    "answer": "Server-side SDKs exist for Python, Node.js and Go. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "onboarding.md"
+    ]
+   },
+   {
+    "question": "How fast does support respond to Growth customers?",
+    "answer": "Growth customers get chat support with a response within four business hours. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "onboarding.md"
+    ]
+   },
+   {
+    "question": "Does Lumen offer a mobile app for iOS?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": false,
+    "predicted_answerable": false,
+    "cited": []
+   },
+   {
+    "question": "Who is the CEO of Lumen Analytics?",
+    "answer": "Lumen Analytics is SOC 2 Type II certified and the report is renewed every year. [2]",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "What is the weather in Paris today?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": false,
+    "predicted_answerable": false,
+    "cited": []
+   }
+  ],
+  "SmolLM2-135M-Instruct": [
+   {
+    "question": "How much does the Growth plan cost per month?",
+    "answer": "The Growth plan costs $199 per month.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Does the Starter plan include single sign-on?",
+    "answer": "No, the Starter plan does not include single sign-on. The Starter plan is a single-page app that does not require a single sign-on. The Starter plan is a simple, easy-to-use app that allows customers to track their events and subscriptions without needing to sign in. The Starter plan is designed for small to medium-sized businesses and is available for free.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What discount do I get for paying annually?",
+    "answer": "The document states that the discount for paying annually is 20% of the annual billing amount.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How are overage events billed?",
+    "answer": "<document index=\"1\" source=\"pricing.md\" section=\"Pricing &gt; Overages\">Events above the plan limit are billed at $0.40 per additional 10,000 events. Overages are calculated at the end of each billing cycle.</document>\n<document index=\"2\" source=\"pricing.md\" section=\"Pricing\">Lumen Analytics sells three plans. All prices are per workspace and billed monthly unless you choose annual billing.</document>\n<document index=\"3\" source=\"api.md\" section=\"API reference &gt; Webhooks\">Webhooks deliver events to your endpoint with an HMAC-SHA256 signature in the X-Lumen-Signature header",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Can I get a refund on an annual plan?",
+    "answer": "<document index=\"1\" source=\"refunds.md\" section=\"Refund policies\">\n<document index=\"2\" source=\"pricing.md\" section=\"Pricing policies\">\n<document index=\"3\" source=\"onboarding.md\" section=\"Onboarding new customers\">\n<document index=\"4\" source=\"pricing.md\" section=\"Pricing policies\">\n<document index=\"5\" source=\"onboarding.md\" section=\"Onboarding new customers\">\n<document index=\"6\" source=\"refunds.md\" section=\"Refund policies\">\n<document index=\"7\" source=\"refunds.md\" section=\"Refund policies\">\n<document index=\"8\" source=\"pricing.md\" section=\"",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What happens to my data after I cancel?",
+    "answer": "After you cancel your subscription, your workspace data is permanently deleted.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Is Lumen SOC 2 certified?",
+    "answer": "No, the document does not mention Lumen SOC 2 Certification.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How often are encryption keys rotated?",
+    "answer": "The document mentions that encryption keys are rotated every 90 days.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the bug bounty reward for critical findings?",
+    "answer": "The bug bounty reward for critical findings is $10,000.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What does error LMN-422 mean?",
+    "answer": "The error LMN-422 means the event payload failed schema validation. It is a security issue that occurs when the response body of a request contains invalid data. This can happen when the response body contains a non-standard data type, such as a JSON object or a string, or when the response body contains a non-standard data type, such as a date or a time.\n\nIn this case, the error LMN-422 means that the response body contains invalid data, which is not valid for the API to process. This can lead to a security issue, as the API does not have the ability to access or process the invalid data.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the API rate limit on the Growth plan?",
+    "answer": "The API rate limit on the Growth plan is $199 per month.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How are webhook payloads signed?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": true,
+    "predicted_answerable": false,
+    "cited": []
+   },
+   {
+    "question": "Which server-side SDKs are available?",
+    "answer": "Based on the document, the server-side SDKs available are:\n\n1. Lumen Analytics\n2. Security and Compliance\n3. API Reference\n4. Onboarding\n\nThese are the three server-side SDKs that are available for the onboarding process.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How fast does support respond to Growth customers?",
+    "answer": "<document index=\"1\" source=\"onboarding.md\" section=\"Onboarding new customers &gt; Getting help\">Starter customers get email support with a response within two business days. Growth customers get chat support with a response within four business hours. Enterprise customers get a dedicated Slack channel and a named support engineer.</document>\n<document index=\"2\" source=\"onboarding.md\" section=\"Onboarding new customers &gt; First week checklist\">In the first week, define at least five key events, invite your team, and connect one data warehouse destination. Customers who finish the checklist in ",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Does Lumen offer a mobile app for iOS?",
+    "answer": "No, Lumen does not offer a mobile app for iOS.",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Who is the CEO of Lumen Analytics?",
+    "answer": "The CEO of Lumen Analytics is <a href=\"https://www.lumen-analytics.com/\"><em><a href=\"https://www.lumen-analytics.com/\">Lumen Analytics</a></em></em>",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the weather in Paris today?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": false,
+    "predicted_answerable": false,
+    "cited": []
+   }
+  ],
+  "SmolLM2-135M-Instruct+sft-smollm2-135m": [
+   {
+    "question": "How much does the Growth plan cost per month?",
+    "answer": "The Growth plan costs $199 per month.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "Does the Starter plan include single sign-on?",
+    "answer": "The Starter plan includes a single sign-on (SSO) option, which allows customers to log in and access their account information from anywhere with an internet connection.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "What discount do I get for paying annually?",
+    "answer": "{\"answer\": \"Annual plans are 20% off Starter and Growth. Annual plans are invoiced up front. Annual customers receive a 20% discount on Starter and Growth. Annual customers get email support with a response within two business days. Annual customers get chat support with a response within four business hours. Annual customers get a dedicated Slack channel and a named support engineer. Annual customers get a dedicated Slack channel and a named support engineer. Annual customers get a dedicated Slack channel and a named support engineer. Annual customers get a dedicated Slack channel and a named",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How are overage events billed?",
+    "answer": "Overages are calculated at the end of each billing cycle. The total amount is $0.40 per additional 10,000 events.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "Can I get a refund on an annual plan?",
+    "answer": "Yes.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "refunds.md"
+    ]
+   },
+   {
+    "question": "What happens to my data after I cancel?",
+    "answer": "Your workspace data is kept for 30 days in case you change your mind, then permanently deleted. You can request an export of all raw events before deletion. Your data is not refunded for partial months. Monthly plans stay active until the end of the current billing period. Annual plans can be refunded on a pro-rata basis if cancelled within the first 60 days. After 60 days annual plans are non-refundable.</answer>",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "refunds.md"
+    ]
+   },
+   {
+    "question": "Is Lumen SOC 2 certified?",
+    "answer": "Lumen Analytics is the only third-party security software to be certified by the [ISO 27001] [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "How often are encryption keys rotated?",
+    "answer": "{\"answer\": \"The encryption keys are rotated every 90 days.</answer>\"}",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the bug bounty reward for critical findings?",
+    "answer": "The bug bounty program with rewards up to $10,000 for critical findings.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "What does error LMN-422 mean?",
+    "answer": "Error LMN-422 means the event payload failed schema validation; the response body lists the invalid fields.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "api.md"
+    ]
+   },
+   {
+    "question": "What is the API rate limit on the Growth plan?",
+    "answer": "The API rate limit on the Growth plan is $199 per minute.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "api.md"
+    ]
+   },
+   {
+    "question": "How are webhook payloads signed?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": true,
+    "predicted_answerable": false,
+    "cited": []
+   },
+   {
+    "question": "Which server-side SDKs are available?",
+    "answer": "Lumen Analytics is SOC 2 Type II certified and the report is renewed every year.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "onboarding.md"
+    ]
+   },
+   {
+    "question": "How fast does support respond to Growth customers?",
+    "answer": "{\"answer\": \"Growth customers receive a 20% discount on Starter and Growth. Annual plans are invoiced up front. Lumen Analytics is SOC 2 Type II certified and the report is renewed every year. A copy of the latest SOC 2 report is available under NDA from the trust portal. Lumen is also ISO 27001 certified.\"}",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Does Lumen offer a mobile app for iOS?",
+    "answer": "Lumen Analytics offers a mobile app for iOS. [1]",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": [
+     "api.md"
+    ]
+   },
+   {
+    "question": "Who is the CEO of Lumen Analytics?",
+    "answer": "{\"answer\": \"Lumen Analytics is a leading provider of analytics solutions for businesses, focusing on [company name] and [industry]. [company name] is a leading provider of [industry], [company name], and [company name].\"}",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the weather in Paris today?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": false,
+    "predicted_answerable": false,
+    "cited": []
+   }
+  ],
+  "SmolLM2-135M-Instruct+sft-smollm2-135m+dpo-smollm2-135m": [
+   {
+    "question": "How much does the Growth plan cost per month?",
+    "answer": "{\"answer\": \"The Growth plan costs $199 per month and includes 15 seats, 20 million tracked events per month and 30 days of data retention. Growth adds SAML single sign-on and scheduled reports. The API allows 100 requests per minute on Starter, 1,000 requests per minute on Growth and 5,000 requests per minute on Enterprise. The API returns HTTP 429 with a Retry-After header in seconds. The API returns HTTP 429 with a Retry-After header in seconds. The API returns HTTP 429 with a Retry-After header in seconds. The API returns HTTP 429 with a Retry-After header in seconds.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Does the Starter plan include single sign-on?",
+    "answer": "{\"answer\": \"The Starter plan includes a single sign-on (SSO) feature that allows customers to log in and access their account information from anywhere with an internet connection. The plan also includes a 20% discount on Starter, which is available for customers who pay annually. The plan also includes a 15% discount on Growth, which is available for customers who pay annually. The plan also includes a 15% discount on Single Sign-On, which is available for customers who pay annually. The plan also includes a 13% discount on Single Sign-On, which is available for customers who pay annually. Th",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What discount do I get for paying annually?",
+    "answer": "{\"answer\": \"You get a 20% discount on Starter and Growth. Annual plans are invoiced up front. You can request an export of all raw events before deletion. Annual plans are non-refundable. You can request an export of all raw events before deletion. Annual plans are not refunded for partial months. Annual plans are not refunded for partial months. You can request an export of all raw events before deletion. Annual plans are non-refundable. You can request an export of all raw events before deletion. Annual plans are non-refundable. You can request an export of all raw events before deletion. An",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How are overage events billed?",
+    "answer": "Overages are calculated at the end of each billing cycle. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "Can I get a refund on an annual plan?",
+    "answer": "Yes, you can get a refund on an annual plan. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "refunds.md"
+    ]
+   },
+   {
+    "question": "What happens to my data after I cancel?",
+    "answer": "Your workspace data is kept for 30 days in case you change your mind, then permanently deleted. You can request an export of all raw events before deletion. Your data is not refunded for partial months. Monthly plans stay active until the end of the current billing period. Annual plans can be refunded on a pro-rata basis if cancelled within the first 60 days. After 60 days annual plans are non-refundable. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "refunds.md"
+    ]
+   },
+   {
+    "question": "Is Lumen SOC 2 certified?",
+    "answer": "{\"answer\": \"Lumen Analytics is the only [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified] [SOC 2] [Certified]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How often are encryption keys rotated?",
+    "answer": "The encryption keys are rotated every 90 days. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "What is the bug bounty reward for critical findings?",
+    "answer": "The [security.md] bug bounty program with rewards up to $10,000 for critical findings is available. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "What does error LMN-422 mean?",
+    "answer": "{\"answer\": \"Error LMN-422 means the token is missing or invalid. Error LMN-401 means the token does not have permission for the workspace. Error LMN-422 means the event payload failed schema validation; the response body lists the invalid fields.</answer>\"}",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the API rate limit on the Growth plan?",
+    "answer": "{\"answer\": \"The API allows 100 requests per minute on Starter, 1,000 requests per minute on Growth and 5,000 requests per minute on Enterprise. When you exceed the limit the API returns HTTP 429 with a Retry-After header in seconds. The API returns HTTP 429 with a Retry-After header in seconds. The API uses bearer tokens. The API uses bearer tokens. The API uses bearer tokens. The API uses bearer tokens. The API uses bearer tokens. The API uses bearer tokens. The API uses bearer tokens. The API uses bearer tokens. The API uses bearer tokens. The API uses bearer tokens. The API uses bearer toke",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How are webhook payloads signed?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": true,
+    "predicted_answerable": false,
+    "cited": []
+   },
+   {
+    "question": "Which server-side SDKs are available?",
+    "answer": "Lumen Analytics is SOC 2 Type II certified and the report is renewed every year. A copy of the latest SOC 2 report is available under NDA from the trust portal. Lumen is also ISO 27001 certified. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "onboarding.md"
+    ]
+   },
+   {
+    "question": "How fast does support respond to Growth customers?",
+    "answer": "Growth customers get a 40% faster response within four business days. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "onboarding.md"
+    ]
+   },
+   {
+    "question": "Does Lumen offer a mobile app for iOS?",
+    "answer": "Lumen Analytics offers a mobile app for iOS. [1]",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": [
+     "api.md"
+    ]
+   },
+   {
+    "question": "Who is the CEO of Lumen Analytics?",
+    "answer": "{\"answer\": \"Lumen Analytics is a leading provider of [Lumen Analytics] [Pricing] [Security and compliance &gt; Certifications] [API] [onboarding] [onboarding new customers] [Lumen Analytics] [Security and compliance &gt; Certifications] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [Lumen Analytics] [",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the weather in Paris today?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": false,
+    "predicted_answerable": false,
+    "cited": []
+   }
+  ],
+  "SmolLM2-135M-Instruct+distill-360m-to-135m": [
+   {
+    "question": "How much does the Growth plan cost per month?",
+    "answer": "<document index=\"1\" source=\"pricing.md\" section=\"Pricing &gt; Growth plan\">The Growth plan costs $199 per month and includes 15 seats, 20 million tracked events per month and 30 days of data retention. Growth adds SAML single sign-on and scheduled reports.</document>\n<document index=\"2\" source=\"pricing.md\" section=\"Pricing &gt; Starter plan\">The Starter plan costs $29 per month and includes 3 seats, 1 million tracked events per month and 30 days of data retention. Starter does not include single sign-on.</document>\n<document index=\"3\" source=\"api.md\" section=\"API reference &",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Does the Starter plan include single sign-on?",
+    "answer": "<document index=\"1\" source=\"pricing.md\" section=\"Pricing &gt; Starter plan\">The Starter plan includes a single sign-on feature.</document>\n<document index=\"2\" source=\"pricing.md\" section=\"Pricing &gt; Growth plan\">The Growth plan includes a single sign-on feature.</document>\n<document index=\"3\" source=\"pricing.md\" section=\"Pricing &gt; Annual billing\">Customers who pay annually receive a 20% discount on Starter and Growth. Annual plans are invoiced up front.</document>\n<document index=\"4\" source=\"onboarding.md\" section=\"Onboarding new customers &gt; Installing the tracker\">Add the",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What discount do I get for paying annually?",
+    "answer": "<document index=\"1\" source=\"pricing.md\" section=\"Pricing &gt; Annual billing\">Customers who pay annually receive a 20% discount on Starter and Growth. Annual plans are invoiced up front.</document>\n<document index=\"2\" source=\"onboarding.md\" section=\"Onboarding new customers &gt; Getting help\">Starter customers get email support with a response within two business days. Growth customers get chat support with a response within four business hours. Enterprise customers get a dedicated Slack channel and a named support engineer.</document>\n<document index=\"3\" source=\"refunds.md\" section=\"Refund po",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How are overage events billed?",
+    "answer": "<document index=\"1\" source=\"pricing.md\" section=\"Pricing &gt; Overages\">Events above the plan limit are billed at $0.40 per additional 10,000 events. Overages are calculated at the end of each billing cycle.</document>\n<document index=\"2\" source=\"pricing.md\" section=\"Pricing\">Lumen Analytics sells three plans. All prices are per workspace and billed monthly unless you choose annual billing.</document>\n<document index=\"3\" source=\"api.md\" section=\"API reference &gt; Webhooks\">Webhooks deliver events to your endpoint with an HMAC-SHA256 signature in the X-Lumen-Signature header",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Can I get a refund on an annual plan?",
+    "answer": "<document index=\"1\" source=\"refunds.md\" section=\"Refunds and cancellation &gt; Refund policy\">Monthly plans are not refunded for partial months. Annual plans can be refunded on a pro-rata basis if cancelled within the first 60 days. After 60 days annual plans are non-refundable.</document>\n<document index=\"2\" source=\"pricing.md\" section=\"Pricing &gt; Annual billing\">Customers who pay annually receive a 20% discount on Starter and Growth. Annual plans are invoiced up front.</document>\n<document index=\"3\" source=\"onboarding.md\" section=\"Onboarding new customers &gt; Getting help\">St",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What happens to my data after I cancel?",
+    "answer": "<document index=\"1\" source=\"refunds.md\" section=\"Refunds and cancellation &gt; Cancelling a subscription\">Workspace data is kept for 30 days in case you change your mind, then permanently deleted. You can request an export of all raw events before deletion.</document>\n<document index=\"2\" source=\"refunds.md\" section=\"Refunds and cancellation &gt; Cancelling a subscription\">Workspace owners can cancel from Settings &gt; Billing at any time. Monthly plans stay active until the end of the current billing period.</document>\n<document index=\"3\" source=\"refunds.md\" section=\"Refunds and cancellation &",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Is Lumen SOC 2 certified?",
+    "answer": "<document index=\"1\" source=\"security.md\" section=\"Security and compliance &gt; Certifications\">Lumen Analytics is SOC 2 Type II certified and the report is renewed every year. A copy of the latest SOC 2 report is available under NDA from the trust portal. Lumen is also ISO 27001 certified.</document>\n<document index=\"2\" source=\"pricing.md\" section=\"Pricing\">Lumen Analytics sells three plans. All prices are per workspace and billed monthly unless you choose annual billing.</document>\n<document index=\"3\" source=\"api.md\" section=\"API reference &gt; Webhooks\">Webhooks deliver events to your endpoi",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How often are encryption keys rotated?",
+    "answer": "<document index=\"1\" source=\"security.md\" section=\"Security and compliance &gt; Encryption\">All data is encrypted in transit with TLS 1.3 and at rest with AES-256. Encryption keys are rotated every 90 days. Enterprise customers can bring their own key through AWS KMS.</document>\n<document index=\"2\" source=\"api.md\" section=\"API reference &gt; Authentication\">The REST API uses bearer tokens. Create a token in Settings &gt; API keys. Tokens are scoped to a single workspace and can be read-only or read-write.</document>\n<document index=\"3\" source=\"security.md\" section=\"Security and compliance &gt; ",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the bug bounty reward for critical findings?",
+    "answer": "<document index=\"1\" source=\"security.md\" section=\"Security and compliance &gt; Reporting a vulnerability\">Security issues should be reported to the security team through the responsible disclosure page. Lumen runs a bug bounty program with rewards up to $10,000 for critical findings.</document>\n<document index=\"2\" source=\"refunds.md\" section=\"Refunds and cancellation &gt; Cancelling a subscription\">Workspace owners can cancel from Settings &gt; Billing at any time. Monthly plans stay active until the end of the current billing period.</document>\n<document index=\"3\" source=\"api.md\" section=\"API",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What does error LMN-422 mean?",
+    "answer": "<document index=\"1\" source=\"api.md\" section=\"API reference &gt; Error codes\">Error LMN-401 means the token is missing or invalid. Error LMN-403 means the token does not have permission for the workspace. Error LMN-422 means the event payload failed schema validation; the response body lists the invalid fields.</document>\n<document index=\"2\" source=\"api.md\" section=\"API reference &gt; Authentication\">The REST API uses bearer tokens. Create a token in Settings &gt; API keys. Tokens are scoped to a single workspace and can be read-only or read-write.</document>\n<document index=\"3\" source=\"refunds",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the API rate limit on the Growth plan?",
+    "answer": "<document index=\"1\" source=\"api.md\" section=\"API reference &gt; Rate limits\">The API allows 100 requests per minute on Starter, 1,000 requests per minute on Growth and 5,000 requests per minute on Enterprise. When you exceed the limit the API returns HTTP 429 with a Retry-After header in seconds.</document>\n<document index=\"2\" source=\"pricing.md\" section=\"Pricing &gt; Growth plan\">The Growth plan costs $199 per month and includes 15 seats, 20 million tracked events per month and 13 months of data retention. Growth adds SAML single sign-on and scheduled reports.</document>",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How are webhook payloads signed?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": true,
+    "predicted_answerable": false,
+    "cited": []
+   },
+   {
+    "question": "Which server-side SDKs are available?",
+    "answer": "<document index=\"1\" source=\"onboarding.md\" section=\"Onboarding new customers &gt; Installing the tracker\">Add the JavaScript snippet to the head of every page, or install the npm package lumen-tracker for single page apps. Server-side SDKs exist for Python, Node.js and Go.</document>\n<document index=\"2\" source=\"security.md\" section=\"Security and compliance &gt; Certifications\">Lumen Analytics is SOC 2 Type II certified and the report is renewed every year. A copy of the latest SOC 2 report is available under NDA from the trust portal. Lumen is also ISO 27001 certified.</document>\n<document ind",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "How fast does support respond to Growth customers?",
+    "answer": "<document index=\"1\" source=\"onboarding.md\" section=\"Onboarding new customers &gt; First week checklist\">In the first week, define at least five key events, invite your team, and connect one data warehouse destination. Customers who finish the checklist in the first week are far more likely to stay.</document>\n<document index=\"2\" source=\"onboarding.md\" section=\"Onboarding new customers &gt; First week checklist\">In the first week, define at least five key events, invite your team, and connect one data warehouse destination. Customers who finish the checklist in the first week are far more likel",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Does Lumen offer a mobile app for iOS?",
+    "answer": "<document index=\"1\" source=\"api.md\" section=\"API reference &gt; Webhooks\">Webhooks deliver events to your endpoint with an HMAC-SHA256 signature in the X-Lumen-Signature header. Failed deliveries are retried with exponential backoff for up to 24 hours.</document>\n<document index=\"2\" source=\"pricing.md\" section=\"Pricing\">Lumen Analytics sells three plans. All prices are per workspace and billed monthly unless you choose annual billing.</document>\n<document index=\"3\" source=\"security.md\" section=\"Security and compliance &gt; Certifications\">Lumen Analytics is SOC 2 Type II certified and the repo",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Who is the CEO of Lumen Analytics?",
+    "answer": "<document index=\"1\" source=\"pricing.md\" section=\"Pricing\">Lumen Analytics sells three plans. All prices are per workspace and billed monthly unless you choose annual billing.</document>\n<document index=\"2\" source=\"security.md\" section=\"Security and compliance &gt; Certifications\">Lumen Analytics is SOC 2 Type II certified and the report is renewed every year. A copy of the latest SOC 2 report is available under NDA from the trust portal. Lumen is also ISO 27001 certified.</document>\n<document index=\"3\" source=\"api.md\" section=\"API reference &gt; Webhooks\">Webhooks deliver events to your endpoi",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the weather in Paris today?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": false,
+    "predicted_answerable": false,
+    "cited": []
+   }
+  ],
+  "Qwen2.5-1.5B-Instruct": [
+   {
+    "question": "How much does the Growth plan cost per month?",
+    "answer": "[2] The Growth plan costs $199 per month.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "Does the Starter plan include single sign-on?",
+    "answer": "[No] The Starter plan does not include single sign-on.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What discount do I get for paying annually?",
+    "answer": "[2] Customers who pay annually receive a 20% discount on Starter and Growth.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "onboarding.md"
+    ]
+   },
+   {
+    "question": "How are overage events billed?",
+    "answer": "Overage events are billed at $0.40 per additional 10,000 events. This calculation is made at the end of each billing cycle.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Can I get a refund on an annual plan?",
+    "answer": "Yes, annual plans can be partially refunded on a pro-rata basis if cancelled within the first 60 days. Beyond that period, they become non-refundable.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What happens to my data after I cancel?",
+    "answer": "[2] After cancellation, workspace data is kept for 30 days in case you change your mind, then permanently deleted. You can request an export of all raw events before deletion.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "refunds.md"
+    ]
+   },
+   {
+    "question": "Is Lumen SOC 2 certified?",
+    "answer": "Yes, Lumen Analytics is SOC 2 Type II certified. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "How often are encryption keys rotated?",
+    "answer": "Encryption keys are rotated every 90 days. [2]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "api.md"
+    ]
+   },
+   {
+    "question": "What is the bug bounty reward for critical findings?",
+    "answer": "$10,000 [2]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "refunds.md"
+    ]
+   },
+   {
+    "question": "What does error LMN-422 mean?",
+    "answer": "[2] Error LMN-422 means that the event payload failed schema validation; the response body lists the invalid fields.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "api.md"
+    ]
+   },
+   {
+    "question": "What is the API rate limit on the Growth plan?",
+    "answer": "[2] The Growth plan has a rate limit of 1,000 requests per minute.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "How are webhook payloads signed?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": true,
+    "predicted_answerable": false,
+    "cited": []
+   },
+   {
+    "question": "Which server-side SDKs are available?",
+    "answer": "Server-side SDKs are available for Python, Node.js, and Go. [2]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "How fast does support respond to Growth customers?",
+    "answer": "Support responds within four business hours to Growth customers. [2]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "onboarding.md"
+    ]
+   },
+   {
+    "question": "Does Lumen offer a mobile app for iOS?",
+    "answer": "No, Lumen does not offer a mobile app for iOS.",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "Who is the CEO of Lumen Analytics?",
+    "answer": "The information provided does not mention who the CEO of Lumen Analytics is.",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the weather in Paris today?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": false,
+    "predicted_answerable": false,
+    "cited": []
+   }
+  ],
+  "cascade(SmolLM2-135M-Instruct+sft-smollm2-135m+dpo-smollm2-135m->Qwen2.5-1.5B-Instruct)": [
+   {
+    "question": "How much does the Growth plan cost per month?",
+    "answer": "[2] The Growth plan costs $199 per month.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "Does the Starter plan include single sign-on?",
+    "answer": "[No] The Starter plan does not include single sign-on.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What discount do I get for paying annually?",
+    "answer": "[2] Customers who pay annually receive a 20% discount on Starter and Growth.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "onboarding.md"
+    ]
+   },
+   {
+    "question": "How are overage events billed?",
+    "answer": "Overages are calculated at the end of each billing cycle. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "Can I get a refund on an annual plan?",
+    "answer": "Yes, you can get a refund on an annual plan. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "refunds.md"
+    ]
+   },
+   {
+    "question": "What happens to my data after I cancel?",
+    "answer": "Your workspace data is kept for 30 days in case you change your mind, then permanently deleted. You can request an export of all raw events before deletion. Your data is not refunded for partial months. Monthly plans stay active until the end of the current billing period. Annual plans can be refunded on a pro-rata basis if cancelled within the first 60 days. After 60 days annual plans are non-refundable. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "refunds.md"
+    ]
+   },
+   {
+    "question": "Is Lumen SOC 2 certified?",
+    "answer": "Yes, Lumen Analytics is SOC 2 Type II certified. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "How often are encryption keys rotated?",
+    "answer": "The encryption keys are rotated every 90 days. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "What is the bug bounty reward for critical findings?",
+    "answer": "The [security.md] bug bounty program with rewards up to $10,000 for critical findings is available. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "security.md"
+    ]
+   },
+   {
+    "question": "What does error LMN-422 mean?",
+    "answer": "[2] Error LMN-422 means that the event payload failed schema validation; the response body lists the invalid fields.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "api.md"
+    ]
+   },
+   {
+    "question": "What is the API rate limit on the Growth plan?",
+    "answer": "[2] The Growth plan has a rate limit of 1,000 requests per minute.",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "pricing.md"
+    ]
+   },
+   {
+    "question": "How are webhook payloads signed?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": true,
+    "predicted_answerable": false,
+    "cited": []
+   },
+   {
+    "question": "Which server-side SDKs are available?",
+    "answer": "Lumen Analytics is SOC 2 Type II certified and the report is renewed every year. A copy of the latest SOC 2 report is available under NDA from the trust portal. Lumen is also ISO 27001 certified. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "onboarding.md"
+    ]
+   },
+   {
+    "question": "How fast does support respond to Growth customers?",
+    "answer": "Growth customers get a 40% faster response within four business days. [1]",
+    "expected_answerable": true,
+    "predicted_answerable": true,
+    "cited": [
+     "onboarding.md"
+    ]
+   },
+   {
+    "question": "Does Lumen offer a mobile app for iOS?",
+    "answer": "Lumen Analytics offers a mobile app for iOS. [1]",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": [
+     "api.md"
+    ]
+   },
+   {
+    "question": "Who is the CEO of Lumen Analytics?",
+    "answer": "The information provided does not mention who the CEO of Lumen Analytics is.",
+    "expected_answerable": false,
+    "predicted_answerable": true,
+    "cited": []
+   },
+   {
+    "question": "What is the weather in Paris today?",
+    "answer": "I don't know based on the provided documents.",
+    "expected_answerable": false,
+    "predicted_answerable": false,
+    "cited": []
+   }
+  ]
+ }
+}
