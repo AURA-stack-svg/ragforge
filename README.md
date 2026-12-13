@@ -5,7 +5,8 @@
 **Production RAG, plus your own LLM: from a GPT written from scratch, to fine-tuning, alignment, distillation,
 quantization and serving, benchmarked against a bigger model. 100% free: runs on a laptop, no API keys.**
 
-👉 **[See it explained interactively](https://aura-stack-svg.github.io/ragforge/)**: before/after answers from each model, training curves, and a live search demo.
+👉 **Interactive explainer** in [`docs/`](docs/index.html): before/after answers from each model, training curves, and a live search demo. Open it with
+`python3 -m http.server 8000 -d docs` and visit http://localhost:8000.
 
 RAGForge answers questions about a document set with citations you can check. Then it asks the question every
 AI team faces: *can a small model we own replace the expensive API call, and where does it break?* To answer it,
