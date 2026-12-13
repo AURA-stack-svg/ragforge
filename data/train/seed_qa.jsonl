@@ -1,0 +1,43 @@
+{"question": "How many seats come with the Starter plan?", "answer": "The Starter plan includes 3 seats.", "source": "pricing.md"}
+{"question": "What is the monthly event limit on Starter?", "answer": "Starter includes 1 million tracked events per month.", "source": "pricing.md"}
+{"question": "How long is data kept on the Starter plan?", "answer": "Starter keeps data for 30 days.", "source": "pricing.md"}
+{"question": "How many seats does the Growth plan include?", "answer": "The Growth plan includes 15 seats.", "source": "pricing.md"}
+{"question": "What is the data retention period on Growth?", "answer": "Growth includes 13 months of data retention.", "source": "pricing.md"}
+{"question": "Which plan adds scheduled reports?", "answer": "The Growth plan adds scheduled reports, along with SAML single sign-on.", "source": "pricing.md"}
+{"question": "How is Enterprise priced?", "answer": "Enterprise pricing is custom and negotiated with the sales team.", "source": "pricing.md"}
+{"question": "What uptime SLA does Enterprise get?", "answer": "Enterprise includes a 99.95% uptime SLA.", "source": "pricing.md"}
+{"question": "Where can Enterprise data be stored?", "answer": "Enterprise offers data residency in the EU or US.", "source": "pricing.md"}
+{"question": "When are annual plans invoiced?", "answer": "Annual plans are invoiced up front.", "source": "pricing.md"}
+{"question": "When are overage charges calculated?", "answer": "Overages are calculated at the end of each billing cycle.", "source": "pricing.md"}
+{"question": "Who can cancel a subscription?", "answer": "Workspace owners can cancel from Settings > Billing at any time.", "source": "refunds.md"}
+{"question": "Does a monthly plan stop immediately when cancelled?", "answer": "No. Monthly plans stay active until the end of the current billing period.", "source": "refunds.md"}
+{"question": "Are partial months refunded on monthly plans?", "answer": "No. Monthly plans are not refunded for partial months.", "source": "refunds.md"}
+{"question": "Is an annual plan refundable after 90 days?", "answer": "No. Annual plans are only refundable pro-rata within the first 60 days; after that they are non-refundable.", "source": "refunds.md"}
+{"question": "How long is workspace data kept after cancelling?", "answer": "Data is kept for 30 days after cancellation, then permanently deleted.", "source": "refunds.md"}
+{"question": "Can I export my events before deletion?", "answer": "Yes. You can request an export of all raw events before deletion.", "source": "refunds.md"}
+{"question": "Is Lumen ISO 27001 certified?", "answer": "Yes. Lumen is ISO 27001 certified.", "source": "security.md"}
+{"question": "How can I get the SOC 2 report?", "answer": "The latest SOC 2 report is available under NDA from the trust portal.", "source": "security.md"}
+{"question": "Which TLS version protects data in transit?", "answer": "Data in transit is encrypted with TLS 1.3.", "source": "security.md"}
+{"question": "How is data encrypted at rest?", "answer": "Data at rest is encrypted with AES-256.", "source": "security.md"}
+{"question": "Can customers bring their own encryption key?", "answer": "Yes. Enterprise customers can bring their own key through AWS KMS.", "source": "security.md"}
+{"question": "How do employees access production?", "answer": "Only through a bastion host with hardware security keys.", "source": "security.md"}
+{"question": "How quickly is access revoked when someone leaves?", "answer": "Access is revoked within 24 hours when an employee leaves.", "source": "security.md"}
+{"question": "Where should security issues be reported?", "answer": "Through the responsible disclosure page to the security team.", "source": "security.md"}
+{"question": "How does the REST API authenticate?", "answer": "The API uses bearer tokens created in Settings > API keys.", "source": "api.md"}
+{"question": "Can API tokens be read-only?", "answer": "Yes. Tokens can be read-only or read-write, and are scoped to one workspace.", "source": "api.md"}
+{"question": "What is the Starter API rate limit?", "answer": "Starter allows 100 requests per minute.", "source": "api.md"}
+{"question": "What is the Enterprise API rate limit?", "answer": "Enterprise allows 5,000 requests per minute.", "source": "api.md"}
+{"question": "What status code is returned when rate limited?", "answer": "HTTP 429, with a Retry-After header in seconds.", "source": "api.md"}
+{"question": "What does error LMN-401 mean?", "answer": "LMN-401 means the token is missing or invalid.", "source": "api.md"}
+{"question": "What does error LMN-403 mean?", "answer": "LMN-403 means the token lacks permission for the workspace.", "source": "api.md"}
+{"question": "Which header carries the webhook signature?", "answer": "The X-Lumen-Signature header, containing an HMAC-SHA256 signature.", "source": "api.md"}
+{"question": "How long are failed webhooks retried?", "answer": "Failed deliveries are retried with exponential backoff for up to 24 hours.", "source": "api.md"}
+{"question": "How do I install the tracker on a single page app?", "answer": "Install the npm package lumen-tracker.", "source": "onboarding.md"}
+{"question": "Where should the JavaScript snippet go?", "answer": "In the head of every page.", "source": "onboarding.md"}
+{"question": "What should be done in the first week?", "answer": "Define at least five key events, invite your team, and connect one data warehouse destination.", "source": "onboarding.md"}
+{"question": "What support do Starter customers get?", "answer": "Email support with a response within two business days.", "source": "onboarding.md"}
+{"question": "What support do Enterprise customers get?", "answer": "A dedicated Slack channel and a named support engineer.", "source": "onboarding.md"}
+{"question": "Does Lumen have a Ruby SDK?", "answer": "", "source": ""}
+{"question": "What is Lumen's office address?", "answer": "", "source": ""}
+{"question": "Does Lumen offer a free trial?", "answer": "", "source": ""}
+{"question": "How many employees does Lumen have?", "answer": "", "source": ""}

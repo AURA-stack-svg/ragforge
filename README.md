@@ -1,98 +1,188 @@
 # RAGForge
 
-[![ci](https://github.com/AURA-stack-svg/ragforge/actions/workflows/ci.yml/badge.svg)](https://github.com/AURA-stack-svg/ragforge/actions/workflows/ci.yml) ![python](https://img.shields.io/badge/python-3.11%2B-blue) ![license](https://img.shields.io/badge/license-MIT-green)
+[![ci](https://github.com/AURA-stack-svg/ragforge/actions/workflows/ci.yml/badge.svg)](https://github.com/AURA-stack-svg/ragforge/actions/workflows/ci.yml) ![python](https://img.shields.io/badge/python-3.12-blue) ![torch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c) ![license](https://img.shields.io/badge/license-MIT-green)
 
-**Production-style Retrieval-Augmented Generation, with an eval harness that gates CI.**
+**Production RAG, plus your own LLM: from a GPT written from scratch, to fine-tuning, alignment, distillation,
+quantization and serving, benchmarked against a frontier model.**
 
-Most RAG demos stop at "embed, search, prompt". RAGForge covers what teams ask for in interviews and job posts:
-hybrid retrieval, structured answers with citations you can check, a guard against hallucinated answers,
-an HTTP API, a Docker image, and **evals that fail the build when quality drops**.
+RAGForge answers questions about a document set with citations you can check. Then it asks the question every
+AI team faces: *can a small model we own replace the expensive API call, and where does it break?* To answer it,
+the repo builds the whole model-level stack:
 
 ```mermaid
-flowchart LR
-    D[Markdown docs] --> C[Heading-aware chunker]
-    C --> B[BM25 index]
-    C --> E[Embeddings]
-    Q[Question] --> B & E
-    B --> R[Reciprocal Rank Fusion]
-    E --> R
-    R --> G{Relevance guard}
-    G -- nothing relevant --> N["I don't know" with no LLM call]
-    G -- relevant --> L["Claude: structured output<br/>answer + citations + confidence + answerable"]
-    L --> V[Citation validation]
-    V --> A[API / CLI response]
-    A -.-> X[Eval harness: hit rate, MRR, refusals,<br/>citation precision, LLM-judge faithfulness]
+flowchart TB
+    subgraph app [Application: production RAG]
+        D[Docs: Markdown, PDF] --> C[Heading-aware chunker]
+        C --> IDX[(BM25 + vectors<br/>NumPy or Qdrant)]
+        Q[Question] --> RW[Query rewriting<br/>multi-query, HyDE] --> IDX
+        IDX --> RRF[RRF fusion] --> RR[Cross-encoder rerank] --> G{Relevance guard}
+        G --> LLM[[Answer model<br/>structured JSON + citations]]
+        Q -.-> SC[(Semantic cache)]
+    end
+    subgraph model [Model: build, train, compress, serve]
+        GPT[GPT from scratch<br/>attention, LoRA, KD] --> DATA
+        DATA[Training data<br/>seed + synthetic + leakage filter] --> SFT[LoRA / QLoRA SFT]
+        SFT --> DPO[DPO alignment]
+        SFT --> DIST[On-policy distillation]
+        SFT --> MERGE[Merge adapter] --> QUANT[int8 / GGUF] --> SERVE[vLLM / Ollama<br/>OpenAI-compatible]
+    end
+    SERVE --> LLM
+    LLM --> ROUTER{Cascade router<br/>small model first,<br/>Claude on low confidence}
+    ROUTER --> BENCH[Benchmark: quality vs latency vs $]
 ```
 
-## Features
+## Skills map: what's in here and where
 
-| Area | What it does | File |
+### Model-level skills
+
+| Skill | What this repo does | File |
 |---|---|---|
-| Chunking | Splits on Markdown headings first, then sliding word windows with overlap. Each chunk keeps its heading path (`Pricing > Growth plan`). | `chunking.py` |
-| Hybrid retrieval | BM25 for exact terms (error codes, plan names) plus dense vectors for paraphrases, fused with RRF | `retrieval.py` |
-| Embeddings | No-dependency hashing embedder by default; `st:<model>` for sentence-transformers | `retrieval.py` |
-| Generation | Claude (`claude-opus-5-5`) with **JSON-schema structured outputs**. The model has to return `answer`, `citations`, `confidence` and `answerable`. | `llm.py`, `pipeline.py` |
-| Safety | Context is escaped and wrapped in XML tags against prompt injection. A retrieval guard skips the LLM when nothing is relevant, and cited indexes are checked against the documents actually sent. Safety-classifier fallbacks are enabled. | `pipeline.py`, `llm.py` |
-| Evals | Hit rate, MRR, refusal accuracy, citation precision, and LLM-as-judge faithfulness (Claude Sonnet 5.5). Writes JSON and Markdown reports and exits non-zero when below thresholds. | `evals.py` |
-| Cost tracking | Token and USD accounting for every call | `llm.py` |
-| Serving | FastAPI (`/ask`, `/health`), Dockerfile, GitHub Actions CI | `api.py` |
-| Offline mode | A deterministic `FakeLLM` (extractive baseline), so tests and CI need no API key | `llm.py` |
+| **Transformer internals** | GPT from scratch: tokenizer, causal self-attention with masking, pre-LN blocks, weight tying, AdamW + OneCycle, gradient clipping, top-k sampling, best-checkpoint early stopping | `models/gpt.py` |
+| **LoRA from scratch** | `LoRALinear` (frozen W + scaled BA), injection into attention, trainable-parameter report, exact merge | `models/lora.py` |
+| **Knowledge distillation from scratch** | Hinton KD loss: temperature-softened KL + hard-label CE | `models/gpt.py` |
+| **Quantization from scratch** | Per-row absmax int8/int4, an `Int8Linear` layer, error analysis; compared with PyTorch dynamic int8 on size, latency and perplexity | `models/quantize.py` |
+| **Training data engineering** | Hand-written seed set, synthetic QA generation with Claude as teacher, near-duplicate **leakage filter** against the eval set, forced-unanswerable examples, hard-negative preference pairs | `models/data.py` |
+| **Supervised fine-tuning** | LoRA and **QLoRA** (4-bit NF4) SFT with TRL on SmolLM2 / Qwen, completion-only loss | `models/sft.py` |
+| **Preference alignment** | **DPO** on rejected answers that drop citations, cite the wrong source, refuse wrongly or hallucinate | `models/dpo.py` |
+| **Model distillation** | Sequence-level (Claude → synthetic data → student) and **on-policy GKD** (SmolLM2-360M teacher → 135M student) | `models/data.py`, `models/distill.py` |
+| **Model serving** | Merge the adapter to safetensors, export for vLLM / llama.cpp GGUF / Ollama, and serve through any **OpenAI-compatible** endpoint with JSON-schema constrained decoding | `models/merge.py`, `llm.py` |
+| **Inference optimization** | int8 weights, greedy decoding, latency p50, semantic cache | `models/quantize.py`, `cache.py` |
+| **LLM routing** | Cascade: the small model answers first; escalate to Claude on parse failure, missing citations or low confidence; track the escalation rate | `router.py` |
+| **Benchmarking** | Open model vs fine-tuned vs Claude vs cascade: answer accuracy, refusal accuracy, citation precision, faithfulness, p50 latency, $/1k queries | `bench.py` |
+
+### Application-level skills
+
+| Skill | What this repo does | File |
+|---|---|---|
+| **Hybrid retrieval** | BM25 + dense embeddings fused with Reciprocal Rank Fusion | `retrieval.py` |
+| **Vector database** | Qdrant (in-memory, local path or server), payload storage, metadata filtering | `vectordb.py` |
+| **Reranking** | Cross-encoder (`ms-marco-MiniLM-L6-v2`) second stage | `rerank.py` |
+| **Query transformation** | Multi-query rewriting, sub-question decomposition, HyDE, fused across queries | `query.py` |
+| **Semantic caching** | Embedding-similarity cache with threshold and TTL, hit rate tracking | `cache.py` |
+| **Document ingestion** | Markdown + PDF (page-aware), heading-aware chunking with overlap | `chunking.py` |
+| **Structured outputs** | JSON-schema-constrained answers: `answer`, `citations`, `confidence`, `answerable` | `pipeline.py`, `llm.py` |
+| **Hallucination control** | Relevance guard (skips the LLM entirely), citation validation, prompt-injection-safe context wrapping | `pipeline.py` |
+| **Evals** | Hit rate, MRR, refusal accuracy, citation precision, LLM-as-judge faithfulness; **CI gates** | `evals.py` |
+| **Serving** | FastAPI, Docker, Streamlit UI, pluggable backends (Claude / local / vLLM) | `api.py`, `ui.py` |
 
 ## Quickstart
 
 ```bash
-uv sync
-uv run ragforge ingest data/docs                      # build the index
-uv run ragforge ask "What does error LMN-422 mean?" --offline
+uv sync --all-extras
+uv run ragforge ingest data/docs
+uv run ragforge ask "What does error LMN-422 mean?" --offline           # $0 extractive baseline
+uv run ragforge ask "Can I get my money back on a yearly plan?" --rerank cross --rewrite
+uv run streamlit run src/ragforge/ui.py
 ```
 
-Using Claude needs credentials. Either sign in with `ant auth login` or set `ANTHROPIC_API_KEY`:
+Claude as the answer model: `ant auth login` (or set `ANTHROPIC_API_KEY`), then drop `--offline`.
+
+### Build your own model
 
 ```bash
-uv run ragforge ask "Can I get a refund on an annual plan?"
-uv run ragforge eval evals/golden.jsonl               # full eval with LLM judge
-uv run ragforge serve                                 # http://127.0.0.1:8000/docs
+# 1. A GPT from scratch (~1 min on a laptop)
+uv run ragforge model gpt-train --data data/docs --steps 600 --out runs/gpt
+
+# 2. Training data: seed QA + (optional) Claude-generated synthetic QA, leakage-filtered
+uv run ragforge data sft   --out data/train/sft.jsonl
+uv run ragforge data prefs --out data/train/prefs.jsonl
+uv run ragforge data synth --out data/train/synth.jsonl            # needs Claude
+
+# 3. Fine-tune, align, distill
+uv run ragforge model sft     --data data/train/sft.jsonl   --out runs/sft --epochs 4   # add --qlora on CUDA
+uv run ragforge model dpo     --data data/train/prefs.jsonl --adapter runs/sft --out runs/dpo
+uv run ragforge model distill --data data/train/sft.jsonl   --out runs/distill
+
+# 4. Compress and serve
+uv run ragforge model quantize --adapter runs/sft --data data/docs     # fp32 vs int8: size, latency, perplexity
+uv run ragforge model merge    --adapter runs/sft --out runs/merged    # writes SERVING.md (vLLM, Ollama, GGUF)
+vllm serve runs/merged --served-model-name ragforge                    # on a GPU box
+uv run ragforge ask "..." --backend served --base-url http://localhost:8000/v1
+
+# 5. Benchmark everything on the golden set
+uv run ragforge bench --backends offline,local,local-sft,claude,cascade --adapter runs/sft
 ```
 
-Docker:
+No GPU? [`notebooks/train_on_colab.ipynb`](notebooks/train_on_colab.ipynb) runs the whole pipeline on a free Colab T4.
 
-```bash
-docker build -t ragforge . && docker run -p 8000:8000 -e ANTHROPIC_API_KEY ragforge
+## Results
+
+### Fine-tuning: does a 135M model learn the task? (17 held-out golden questions, M-series Mac)
+
+| answer model | answer accuracy | citation precision | refusal accuracy | p50 latency | $/1k queries |
+|---|---|---|---|---|---|
+| extractive baseline (no LLM) | 0.76 | 1.00 | 0.76 | 0 ms | $0 |
+| SmolLM2-135M-Instruct (base) | 0.06 | n/a (never cites) | 0.82 | 231 ms | $0 |
+| **SmolLM2-135M + LoRA SFT (this repo)** | **0.53** | **1.00** | 0.82 | 404 ms | $0 |
+
+LoRA SFT on 43 hand-written examples (3 epochs, r=16 on all attention + MLP projections: 4.9M trainable parameters, 3.5% of the model) took the base model from
+almost never producing a usable, cited answer to answering half the questions with valid citations. Training loss
+fell from 1.99 to 0.54 and token accuracy rose from 57% to 88%. Refusal accuracy didn't move: that is DPO's job (the
+preference pairs target exactly this), and the cascade router sends the uncertain cases to Claude. Run
+`ragforge bench --backends ...,claude,cascade` with an API key to add the frontier-model and cascade rows. A
+135M model is deliberately tiny so this runs on a laptop; with the Colab notebook, swap in a 0.5-1.5B base.
+
+### Quantization (SmolLM2-135M, CPU)
+
+| variant | size | latency | perplexity |
+|---|---|---|---|
+| fp32 | 538 MB | 525 ms | 14.06 |
+| **int8, from scratch** (per-row absmax) | **220 MB** | 841 ms | **14.16** |
+| int8, PyTorch dynamic (per-tensor) | 249 MB | 624 ms | 23.82 |
+
+The from-scratch per-row quantizer keeps quality (+0.7% perplexity) where per-tensor dynamic quantization loses
+69%, at 2.4× smaller weights. It's slower because it dequantizes in Python; real int8 kernels (llama.cpp, vLLM,
+bitsandbytes) remove that cost. That trade-off is the lesson.
+
+### GPT from scratch
+
+~820K parameters, char-level, trained on the docs in about 30 s on an M-series GPU. The tiny corpus makes
+overfitting visible: train loss keeps falling while validation loss turns up, so `train()` keeps the best-validation
+checkpoint (early stopping).
+
+### Retrieval (offline, gated in CI)
+
+| metric | hybrid | + overlap rerank |
+|---|---|---|
+| hit_rate@5 | 1.00 | 1.00 |
+| MRR | 1.00 | 1.00 |
+| citation_precision | 1.00 | - |
+
+## Project layout
+
+```
+src/ragforge/
+  chunking.py retrieval.py vectordb.py rerank.py query.py cache.py   retrieval stack
+  pipeline.py llm.py router.py                                        generation + backends + cascade
+  evals.py bench.py                                                   quality measurement
+  api.py cli.py ui.py                                                 serving
+  models/
+    gpt.py lora.py quantize.py                                        from scratch, in plain PyTorch
+    data.py sft.py dpo.py distill.py merge.py                         Hugging Face / TRL pipeline
+data/docs/            the "Lumen Analytics" knowledge base
+data/train/           seed QA, built SFT and preference sets
+evals/golden.jsonl    17 eval cases (3 unanswerable), never used for training
+notebooks/            Colab GPU notebook
 ```
 
-## Evals
+## Design decisions (interview talking points)
 
-`evals/golden.jsonl` has 17 cases. 3 of them are deliberately unanswerable, so the eval checks that the system says "I don't know".
-
-Offline baseline (no LLM, extractive `FakeLLM`):
-
-| metric | value |
-|---|---|
-| hit_rate@5 | 1.00 |
-| MRR | 1.00 |
-| citation_precision | 1.00 |
-| refusal_accuracy | 0.71 |
-
-The extractive baseline gets refusal accuracy wrong because it cannot reason about what is missing. Closing that gap
-is exactly what the LLM is for, and the eval measures it. Run `ragforge eval evals/golden.jsonl` with Claude to fill
-in the live column for your own run.
-
-CI runs the offline eval on every push and gates on the retrieval metrics (`--gate hit_rate,mrr,citation_precision`).
-If an `ANTHROPIC_API_KEY` repo secret exists, it also runs the full live eval.
-
-## Design decisions (talking points for interviews)
-
-- **Why hybrid + RRF?** BM25 and cosine scores are on different scales. RRF only uses ranks, so it needs no tuning.
-- **Why structured outputs?** Free text can't be graded automatically. A schema makes citations and refusals machine-checkable.
-- **Why a retrieval guard?** The cheapest hallucination is the one you never let the model attempt. It saves money too.
-- **Why judge with a different model?** It reduces self-preference bias, and Sonnet is cheaper for bulk grading.
-- **What I'd add next:** a reranker stage, query rewriting for multi-hop questions, semantic caching, PDF ingestion,
-  pgvector or Qdrant for scale, and OpenTelemetry tracing.
+- **Never train on the eval set.** Training questions are hand-written separately, and `drop_leaks` removes
+  near-duplicates of eval questions (Jaccard ≥ 0.6). Without that, fine-tuning numbers are meaningless.
+- **Teach refusal explicitly.** 25% of SFT examples have the evidence removed, and the target is "not answerable".
+  DPO then penalises the two failure modes that matter in RAG: hallucinating, and refusing when the answer is there.
+- **Small model first, frontier model on doubt.** The cascade sends only low-confidence or uncited answers to Claude.
+  The escalation rate is the number that decides the cost.
+- **Constrained decoding for small models.** vLLM's JSON-schema decoding makes a 135M model emit valid JSON;
+  `_salvage` handles the backends that can't.
+- **Build it once by hand.** Attention, LoRA, KD and quantization are each under 100 lines here, so you can explain
+  what PEFT, TRL and bitsandbytes do under the hood.
 
 ## Tests
 
 ```bash
-uv run pytest -q    # 14 tests, no network
+uv run pytest -q          # 31 fast tests: retrieval, GPT, LoRA merge, quantization, data, router, cache, PDF
+uv run pytest -m slow     # downloads SmolLM2 and runs a real LoRA SFT step + local inference
 ```
 
 MIT licensed.

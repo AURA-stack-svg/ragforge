@@ -8,13 +8,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --python 3.12
+      - name: Install (CPU-only torch on Linux)
+        run: uv sync --python 3.12 --extra retrieval --extra train
       - run: uv run ruff check src tests
-      - run: uv run pytest -q
+      - name: Unit tests (retrieval, GPT from scratch, LoRA, quantization, data, router, cache)
+        run: uv run pytest -q
       - name: Offline retrieval eval (regression gate)
         run: |
           uv run ragforge ingest data/docs
           uv run ragforge eval evals/golden.jsonl --offline --gate hit_rate,mrr,citation_precision
+          uv run ragforge eval evals/golden.jsonl --offline --rerank overlap --gate hit_rate,mrr
+      - name: Train a tiny GPT from scratch (smoke test)
+        run: uv run ragforge model gpt-train --data data/docs --steps 60 --out runs/gpt
+      - name: Training data builds
+        run: uv run ragforge data sft --out runs/sft.jsonl && uv run ragforge data prefs --out runs/prefs.jsonl
       - name: Live eval with Claude (only if the repo has an API key secret)
         if: ${{ env.ANTHROPIC_API_KEY != '' }}
         run: uv run ragforge eval evals/golden.jsonl

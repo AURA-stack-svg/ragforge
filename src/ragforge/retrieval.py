@@ -178,13 +178,18 @@ class Index:
         if not self.chunks:
             return []
         lexical = self.bm25.scores(tokenize(query))
-        dense = self.vectors @ self.embedder.embed([query])[0]
+        dense = self.dense_scores(self.embedder.embed([query])[0], candidates)
         fused: dict[int, float] = {}
         for ranking in (np.argsort(-lexical)[:candidates], np.argsort(-dense)[:candidates]):
             for rank, idx in enumerate(ranking):
                 fused[int(idx)] = fused.get(int(idx), 0.0) + 1.0 / (rrf_k + rank + 1)
         best = sorted(fused, key=fused.get, reverse=True)[:k]
         return [Hit(self.chunks[i], fused[i], float(lexical[i]), float(dense[i])) for i in best]
+
+    def dense_scores(self, qvec: np.ndarray, candidates: int) -> np.ndarray:
+        """Cosine score for every chunk. Brute force is fine for ~100k chunks; see
+        `vectordb.QdrantIndex` for an approximate-nearest-neighbour (HNSW) backend."""
+        return self.vectors @ qvec
 
     # persistence -------------------------------------------------------------
     def save(self, path: str | Path) -> None:

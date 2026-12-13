@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Protocol, TypeVar
 
 from pydantic import BaseModel
@@ -79,6 +80,7 @@ class ClaudeLLM:
         self.effort = effort
         self.client = client or anthropic.Anthropic()  # ANTHROPIC_API_KEY or `ant auth login`
         self.usage = Usage()
+        self.name = model
 
     def structured(self, system: str, prompt: str, schema: type[T]) -> T:
         start = time.perf_counter()
@@ -130,6 +132,7 @@ class FakeLLM:
     """
 
     usage: Usage = field(default_factory=Usage)
+    name: str = "extractive-baseline"
 
     def structured(self, system: str, prompt: str, schema: type[T]) -> T:
         self.usage.calls += 1
@@ -168,6 +171,22 @@ class FakeLLM:
         conf = "high" if best[0] > 0.6 else "medium"
         return schema(answer=f"{best[2]} [{best[1]}]", citations=[best[1]], confidence=conf, answerable=True)
 
+    def _fake_Rewrite(self, prompt, schema):
+        q = self._tag(prompt, "question")
+        return schema(queries=[q.lower().rstrip("?")], sub_questions=[], hypothetical_answer=q)
+
+    def _fake_QAPairs(self, prompt, schema):
+        passage = re.search(r"<passage[^>]*>(.*?)</passage>", prompt, re.DOTALL).group(1)
+        sentences = [s for s in re.split(r"(?<=[.!?])\s+", passage) if len(s.split()) > 5][:3]
+        pairs = [
+            {
+                "question": "What does the documentation say about " + " ".join(s.split()[:5]).lower() + "?",
+                "answer": s,
+            }
+            for s in sentences
+        ]
+        return schema.model_validate({"pairs": pairs})
+
     def _fake_Judgement(self, prompt, schema):
         answer = self._tag(prompt, "answer")
         context = " ".join(t for _, t in self._docs(prompt))
@@ -178,3 +197,132 @@ class FakeLLM:
             faithfulness=score,
             relevant=support > 0.3,
         )
+
+
+# ------------------------------------------------------------- open models
+
+
+def _salvage(text: str, schema: type[T]) -> T:
+    """Small models often wrap or break JSON. Try hard before giving up:
+    1) parse the first {...} block, 2) fall back to a best-effort RAGAnswer."""
+    import json
+
+    m = re.search(r"\{.*\}", text, re.DOTALL)
+    if m:
+        try:
+            return schema.model_validate(json.loads(m.group(0)))
+        except Exception:  # noqa: BLE001, S110 - fall through to the heuristic parse below
+            pass
+    if schema.__name__ == "RAGAnswer":
+        refused = "don't know" in text.lower() or not text.strip()
+        cites = sorted({int(c) for c in re.findall(r"\[(\d+)\]", text)})
+        return schema(
+            answer=text.strip()[:600] or "I don't know based on the provided documents.",
+            citations=cites,
+            confidence="low",
+            answerable=not refused,
+        )
+    raise ValueError(f"could not parse {schema.__name__} from model output: {text[:200]!r}")
+
+
+class HFLocalLLM:
+    """Run an open-weight model (optionally + a LoRA adapter) in-process with transformers.
+
+    Good for evaluation and offline use. For serving traffic use vLLM/Ollama via
+    `OpenAICompatLLM`, which batches requests and is 10-20x faster.
+    """
+
+    def __init__(
+        self,
+        base: str,
+        adapter: str | None = None,
+        device: str | None = None,
+        max_new_tokens: int = 160,
+        quantize_int8: bool = False,
+    ):
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        self.torch = torch
+        self.device = device or (
+            "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+        )
+        self.tok = AutoTokenizer.from_pretrained(adapter or base)
+        model = AutoModelForCausalLM.from_pretrained(base)
+        if adapter:
+            from peft import PeftModel
+
+            model = PeftModel.from_pretrained(model, adapter).merge_and_unload()
+        if quantize_int8:
+            from .models.quantize import int8_dynamic
+
+            model, self.device = int8_dynamic(model), "cpu"
+        self.model = model.to(self.device).eval()
+        self.max_new_tokens = max_new_tokens
+        self.name = f"{base.split('/')[-1]}{'+' + Path(adapter).name if adapter else ''}{'-int8' if quantize_int8 else ''}"
+        self.usage = Usage()
+
+    def generate(self, system: str, prompt: str) -> str:
+        msgs = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
+        ids = self.tok.apply_chat_template(
+            msgs, add_generation_prompt=True, return_tensors="pt", return_dict=True
+        ).to(self.device)
+        start = time.perf_counter()
+        with self.torch.no_grad():
+            out = self.model.generate(
+                **ids, max_new_tokens=self.max_new_tokens, do_sample=False, pad_token_id=self.tok.eos_token_id
+            )
+        new = out[0, ids["input_ids"].shape[1] :]
+        self.usage.add("local", ids["input_ids"].shape[1], len(new), time.perf_counter() - start)
+        return self.tok.decode(new, skip_special_tokens=True)
+
+    def structured(self, system: str, prompt: str, schema: type[T]) -> T:
+        return _salvage(self.generate(system, prompt), schema)
+
+
+class OpenAICompatLLM:
+    """Talk to a self-hosted open model through the OpenAI-compatible HTTP API that
+    vLLM, Ollama, llama.cpp-server, TGI and SGLang all expose.
+
+        vllm serve ./runs/merged --max-model-len 4096          # GPU server
+        ollama create ragforge -f runs/Modelfile && ollama serve   # laptop
+
+    `response_format=json_schema` turns on *constrained decoding*: the server masks
+    tokens that would break the schema, so even tiny models return valid JSON.
+    """
+
+    def __init__(
+        self,
+        base_url: str = "http://localhost:8000/v1",
+        model: str = "ragforge",
+        api_key: str = "not-needed",
+        timeout: float = 120.0,
+    ):
+        import httpx
+
+        self.http = httpx.Client(
+            base_url=base_url, timeout=timeout, headers={"Authorization": f"Bearer {api_key}"}
+        )
+        self.model, self.name, self.usage = model, f"served:{model}", Usage()
+
+    def structured(self, system: str, prompt: str, schema: type[T]) -> T:
+        start = time.perf_counter()
+        r = self.http.post(
+            "/chat/completions",
+            json={
+                "model": self.model,
+                "temperature": 0,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+                "response_format": {
+                    "type": "json_schema",
+                    "json_schema": {"name": schema.__name__, "schema": strict_schema(schema)},
+                },
+            },
+        )
+        r.raise_for_status()
+        data = r.json()
+        u = data.get("usage", {})
+        self.usage.add(
+            "local", u.get("prompt_tokens", 0), u.get("completion_tokens", 0), time.perf_counter() - start
+        )
+        return _salvage(data["choices"][0]["message"]["content"], schema)

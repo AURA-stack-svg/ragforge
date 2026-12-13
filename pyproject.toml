@@ -1,7 +1,7 @@
 [project]
 name = "ragforge"
-version = "0.1.0"
-description = "Production-style RAG: hybrid retrieval, cited structured answers with Claude, and an eval harness that gates CI."
+version = "0.2.0"
+description = "Build, fine-tune, distill, quantize and serve your own RAG model, then benchmark it against a frontier model."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -11,10 +11,14 @@ dependencies = [
     "pydantic>=2.7",
     "fastapi>=0.115",
     "uvicorn>=0.30",
+    "httpx>=0.27",
 ]
 
 [project.optional-dependencies]
-local-embeddings = ["sentence-transformers>=3.0"]
+retrieval = ["sentence-transformers>=3.0", "qdrant-client>=1.10", "pypdf>=4.0"]
+train = ["torch>=2.3", "transformers>=4.45", "peft>=0.12", "trl>=0.12", "datasets>=2.20", "accelerate>=0.33"]
+ui = ["streamlit>=1.36"]
+all = ["ragforge[retrieval,train,ui]"]
 
 [dependency-groups]
 dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
@@ -31,6 +35,16 @@ packages = ["src/ragforge"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: downloads Hugging Face models and trains for a few steps (run with -m slow)"]
+addopts = "-m 'not slow'"
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [tool.ruff]
 line-length = 110

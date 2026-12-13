@@ -20,18 +20,40 @@ class AskRequest(BaseModel):
     k: int = Field(default=5, ge=1, le=20)
 
 
+def _make_llm():
+    """RAGFORGE_BACKEND = claude (default) | offline | local | served."""
+    backend = (
+        "offline"
+        if os.environ.get("RAGFORGE_OFFLINE") == "1"
+        else os.environ.get("RAGFORGE_BACKEND", "claude")
+    )
+    if backend == "offline":
+        return FakeLLM()
+    if backend == "local":
+        from .llm import HFLocalLLM
+
+        return HFLocalLLM(
+            os.environ.get("RAGFORGE_BASE", "HuggingFaceTB/SmolLM2-135M-Instruct"),
+            adapter=os.environ.get("RAGFORGE_ADAPTER"),
+        )
+    if backend == "served":
+        from .llm import OpenAICompatLLM
+
+        return OpenAICompatLLM(
+            os.environ.get("RAGFORGE_BASE_URL", "http://localhost:8000/v1"),
+            os.environ.get("RAGFORGE_SERVED_MODEL", "ragforge"),
+        )
+    return ClaudeLLM(model=os.environ.get("RAGFORGE_MODEL", "claude-opus-5-5"))
+
+
 @lru_cache(maxsize=1)
 def get_pipeline() -> RAGPipeline:
-    index = Index.load(
-        os.environ.get("RAGFORGE_INDEX", ".index"),
-        get_embedder(os.environ.get("RAGFORGE_EMBEDDER", "hashing")),
-    )
-    llm = (
-        FakeLLM()
-        if os.environ.get("RAGFORGE_OFFLINE") == "1"
-        else ClaudeLLM(model=os.environ.get("RAGFORGE_MODEL", "claude-opus-5-5"))
-    )
-    return RAGPipeline(index, llm)
+    from .cache import SemanticCache
+
+    embedder = get_embedder(os.environ.get("RAGFORGE_EMBEDDER", "hashing"))
+    index = Index.load(os.environ.get("RAGFORGE_INDEX", ".index"), embedder)
+    cache = SemanticCache(embedder) if os.environ.get("RAGFORGE_CACHE", "1") == "1" else None
+    return RAGPipeline(index, _make_llm(), cache=cache)
 
 
 @app.get("/health")

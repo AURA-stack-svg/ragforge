@@ -1,4 +1,13 @@
-"""Command line: ingest, ask, eval, serve."""
+"""RAGForge command line.
+
+ragforge ingest data/docs
+ragforge ask "..." [--backend claude|offline|local|served|cascade] [--rerank cross] [--rewrite]
+ragforge eval evals/golden.jsonl [...same options]
+ragforge data sft|prefs|synth --out data/train/sft.jsonl
+ragforge model gpt-train|sft|dpo|distill|merge|quantize ...
+ragforge bench --backends offline,local,local-sft,claude
+ragforge serve
+"""
 
 from __future__ import annotations
 
@@ -6,15 +15,116 @@ import argparse
 import json
 import sys
 
-from .chunking import load_directory
-from .evals import load_cases, run_eval, write_report
-from .llm import DEFAULT_MODEL, JUDGE_MODEL, ClaudeLLM, FakeLLM
-from .pipeline import RAGPipeline
-from .retrieval import Index, get_embedder
+from .llm import DEFAULT_MODEL, JUDGE_MODEL
+
+SMOL = "HuggingFaceTB/SmolLM2-135M-Instruct"
 
 
-def make_llm(offline: bool, model: str):
-    return FakeLLM() if offline else ClaudeLLM(model=model)
+def add_backend_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--backend", default="claude", choices=["claude", "offline", "local", "served", "cascade"])
+    p.add_argument("--offline", action="store_true", help="shortcut for --backend offline")
+    p.add_argument("--model", default=DEFAULT_MODEL, help="Claude model")
+    p.add_argument("--base", default=SMOL, help="open model for --backend local")
+    p.add_argument("--adapter", default=None, help="LoRA adapter dir for --backend local")
+    p.add_argument("--int8", action="store_true", help="quantize the local model to int8 (CPU)")
+    p.add_argument("--base-url", default="http://localhost:8000/v1", help="vLLM/Ollama endpoint")
+    p.add_argument("--served-model", default="ragforge")
+    p.add_argument("--rerank", choices=["none", "cross", "overlap"], default="none")
+    p.add_argument("--rewrite", action="store_true", help="multi-query + HyDE query rewriting (uses the LLM)")
+    p.add_argument("--vectordb", choices=["numpy", "qdrant"], default="numpy")
+    p.add_argument("-k", type=int, default=5)
+
+
+def make_backend(a, kind: str | None = None):
+    from .llm import ClaudeLLM, FakeLLM, HFLocalLLM, OpenAICompatLLM
+    from .router import CascadeLLM
+
+    kind = kind or ("offline" if a.offline else a.backend)
+    if kind == "offline":
+        return FakeLLM()
+    if kind == "claude":
+        return ClaudeLLM(model=a.model)
+    if kind == "local":
+        return HFLocalLLM(a.base, adapter=a.adapter, quantize_int8=a.int8)
+    if kind == "served":
+        return OpenAICompatLLM(a.base_url, a.served_model)
+    if kind == "cascade":
+        return CascadeLLM(HFLocalLLM(a.base, adapter=a.adapter), ClaudeLLM(model=a.model))
+    raise ValueError(kind)
+
+
+def make_pipeline(a, llm):
+    from .pipeline import RAGPipeline
+    from .rerank import CrossEncoderReranker, OverlapReranker
+    from .retrieval import Index, get_embedder
+
+    embedder = get_embedder(a.embedder)
+    index = Index.load(a.index, embedder)
+    if a.vectordb == "qdrant":
+        from .vectordb import QdrantIndex
+
+        index = QdrantIndex(index.chunks, embedder, index.vectors)
+    reranker = {"cross": CrossEncoderReranker, "overlap": OverlapReranker}.get(a.rerank)
+    return RAGPipeline(
+        index, llm, k=a.k, reranker=reranker() if reranker else None, rewriter=llm if a.rewrite else None
+    )
+
+
+def cmd_model(a) -> dict | list:
+    from pathlib import Path
+
+    from .models.data import load_jsonl
+
+    if a.task == "gpt-train":
+        from .models import gpt
+
+        text = "\n\n".join(p.read_text() for p in sorted(Path(a.data).glob("*.md")))
+        model, tok, hist = gpt.train(text, steps=a.steps)
+        Path(a.out).mkdir(parents=True, exist_ok=True)
+        gpt.save(model, tok, Path(a.out) / "gpt.pt")
+        import torch
+
+        dev = next(model.parameters()).device
+        sample = tok.decode(model.generate(torch.tensor([tok.encode("The ")], device=dev), 200)[0].tolist())
+        return {"params": model.num_params(), "history": hist, "sample": sample}
+    if a.task == "sft":
+        from .models.sft import train_sft
+
+        return train_sft(
+            load_jsonl(a.data),
+            a.out,
+            base=a.base,
+            epochs=a.epochs,
+            max_steps=a.max_steps,
+            batch_size=a.batch_size,
+            grad_accum=a.grad_accum,
+            qlora=a.qlora,
+        )
+    if a.task == "dpo":
+        from .models.dpo import train_dpo
+
+        return train_dpo(
+            load_jsonl(a.data),
+            a.out,
+            base=a.base,
+            sft_adapter=a.adapter,
+            epochs=a.epochs,
+            max_steps=a.max_steps,
+        )
+    if a.task == "distill":
+        from .models.distill import train_on_policy
+
+        return train_on_policy(load_jsonl(a.data), a.out, student=a.base, max_steps=max(a.max_steps, 1))
+    if a.task == "merge":
+        from .models.merge import merge_adapter
+
+        return merge_adapter(a.base, a.adapter, a.out)
+    if a.task == "quantize":
+        from .models.quantize import compare
+
+        text = "\n\n".join(p.read_text() for p in sorted(Path(a.data).glob("*.md")))
+        return compare(a.base, text, adapter=a.adapter)
+    raise ValueError(a.task)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,34 +133,64 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--embedder", default="hashing", help="'hashing' or 'st:<sentence-transformers model>'")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    ing = sub.add_parser("ingest", help="chunk + embed a folder of .md/.txt files")
+    ing = sub.add_parser("ingest", help="chunk + embed a folder of .md/.txt/.pdf files")
     ing.add_argument("path")
     ing.add_argument("--chunk-size", type=int, default=160)
     ing.add_argument("--overlap", type=int, default=40)
 
-    for name in ("ask", "eval"):
-        sp = sub.add_parser(name)
-        sp.add_argument("--offline", action="store_true", help="use the deterministic FakeLLM (no API calls)")
-        sp.add_argument("--model", default=DEFAULT_MODEL)
-        sp.add_argument("-k", type=int, default=5)
-    sub.choices["ask"].add_argument("question")
-    ev = sub.choices["eval"]
+    ask = sub.add_parser("ask")
+    ask.add_argument("question")
+    add_backend_args(ask)
+
+    ev = sub.add_parser("eval")
     ev.add_argument("cases")
+    add_backend_args(ev)
     ev.add_argument("--judge-model", default=JUDGE_MODEL)
     ev.add_argument("--no-judge", action="store_true")
     ev.add_argument("--out", default="reports")
     ev.add_argument("--gate", default="", help="comma-separated metrics that must pass (default: all)")
+
+    data = sub.add_parser("data", help="build training data")
+    data.add_argument("kind", choices=["sft", "prefs", "synth"])
+    data.add_argument("--seed-qa", default="data/train/seed_qa.jsonl")
+    data.add_argument("--eval-cases", default="evals/golden.jsonl", help="dropped from training (leakage)")
+    data.add_argument("--out", required=True)
+    data.add_argument("--teacher", default=DEFAULT_MODEL)
+
+    model = sub.add_parser("model", help="train / merge / quantize models")
+    model.add_argument("task", choices=["gpt-train", "sft", "dpo", "distill", "merge", "quantize"])
+    model.add_argument("--data", default="data/train/sft.jsonl")
+    model.add_argument("--batch-size", type=int, default=4)
+    model.add_argument("--grad-accum", type=int, default=1, help="effective batch = batch-size x grad-accum")
+    model.add_argument("--out", default="runs/model")
+    model.add_argument("--base", default=SMOL)
+    model.add_argument("--adapter", default=None)
+    model.add_argument("--epochs", type=float, default=3)
+    model.add_argument("--max-steps", type=int, default=-1)
+    model.add_argument("--steps", type=int, default=600, help="gpt-train steps")
+    model.add_argument("--qlora", action="store_true")
+
+    b = sub.add_parser("bench", help="compare backends on the eval set")
+    b.add_argument("cases", nargs="?", default="evals/golden.jsonl")
+    b.add_argument("--backends", default="offline,local", help="offline,local,local-sft,claude,cascade")
+    b.add_argument("--adapter", default=None, help="LoRA adapter for local-sft / cascade")
+    b.add_argument("--base", default=SMOL)
+    b.add_argument("--model", default=DEFAULT_MODEL)
+    b.add_argument("--out", default="reports/bench.md")
+    b.add_argument("-k", type=int, default=4)
 
     srv = sub.add_parser("serve")
     srv.add_argument("--host", default="127.0.0.1")
     srv.add_argument("--port", type=int, default=8000)
 
     a = p.parse_args(argv)
-    embedder = get_embedder(a.embedder)
 
     if a.cmd == "ingest":
+        from .chunking import load_directory
+        from .retrieval import Index, get_embedder
+
         chunks = load_directory(a.path, a.chunk_size, a.overlap)
-        Index(chunks, embedder).save(a.index)
+        Index(chunks, get_embedder(a.embedder)).save(a.index)
         print(f"indexed {len(chunks)} chunks from {a.path} -> {a.index}")
         return 0
 
@@ -64,15 +204,72 @@ def main(argv: list[str] | None = None) -> int:
         uvicorn.run("ragforge.api:app", host=a.host, port=a.port)
         return 0
 
-    index = Index.load(a.index, embedder)
-    llm = make_llm(a.offline, a.model)
-    pipeline = RAGPipeline(index, llm, k=a.k)
+    if a.cmd == "data":
+        from .models import data as d
+        from .retrieval import Index, get_embedder
+
+        index = Index.load(a.index, get_embedder(a.embedder))
+        evalq = [r["question"] for r in d.load_jsonl(a.eval_cases)]
+        if a.kind == "synth":
+            from .llm import ClaudeLLM
+
+            rows = d.drop_leaks(d.synthesize(index, ClaudeLLM(model=a.teacher)), evalq)
+        else:
+            seed = d.drop_leaks(d.load_jsonl(a.seed_qa), evalq)
+            rows = d.build_sft(index, seed) if a.kind == "sft" else d.build_preferences(index, seed)
+        print(f"wrote {len(rows)} rows -> {d.write_jsonl(rows, a.out)}")
+        return 0
+
+    if a.cmd == "model":
+        print(json.dumps(cmd_model(a), indent=2, default=str))
+        return 0
+
+    if a.cmd == "bench":
+        from pathlib import Path
+
+        from .bench import bench, to_markdown
+        from .evals import load_cases
+        from .llm import ClaudeLLM, FakeLLM, HFLocalLLM
+        from .retrieval import Index, get_embedder
+        from .router import CascadeLLM
+
+        makers = {
+            "offline": lambda: FakeLLM(),
+            "local": lambda: HFLocalLLM(a.base),
+            "local-sft": lambda: HFLocalLLM(a.base, adapter=a.adapter),
+            "local-sft-int8": lambda: HFLocalLLM(a.base, adapter=a.adapter, quantize_int8=True),
+            "claude": lambda: ClaudeLLM(model=a.model),
+            "cascade": lambda: CascadeLLM(HFLocalLLM(a.base, adapter=a.adapter), ClaudeLLM(model=a.model)),
+        }
+        index = Index.load(a.index, get_embedder(a.embedder))
+        backends = {}
+        for n in a.backends.split(","):
+            llm = makers[n]()
+            backends[getattr(llm, "name", n) if n != "offline" else "extractive-baseline"] = llm
+        rows = bench(index, backends, load_cases(a.cases), k=a.k)
+        md = to_markdown(rows)
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(md + "\n")
+        print(md)
+        return 0
+
+    llm = make_backend(a)
+    pipeline = make_pipeline(a, llm)
 
     if a.cmd == "ask":
         print(json.dumps(pipeline.ask(a.question).model_dump(exclude={"retrieved"}), indent=2))
         return 0
 
-    judge = None if a.no_judge else (FakeLLM() if a.offline else ClaudeLLM(model=a.judge_model, effort="low"))
+    from .evals import load_cases, run_eval, write_report
+    from .llm import ClaudeLLM, FakeLLM
+
+    judge = (
+        None
+        if a.no_judge
+        else (
+            FakeLLM() if a.backend == "offline" or a.offline else ClaudeLLM(model=a.judge_model, effort="low")
+        )
+    )
     result = run_eval(pipeline, load_cases(a.cases), judge)
     if a.gate:
         gated = set(a.gate.split(","))

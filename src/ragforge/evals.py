@@ -75,7 +75,7 @@ def run_eval(
                     row["cited"]
                 )
             if judge is not None and res.answerable:
-                hits = pipeline.index.search(case.question, k=pipeline.k)
+                hits = pipeline.retrieve(case.question)
                 prompt = build_prompt(case.question, hits) + f"\n\n<answer>{res.answer}</answer>"
                 j = judge.structured(JUDGE_SYSTEM, prompt, Judgement)
                 row["faithfulness"], row["relevant"], row["judge_reasoning"] = (

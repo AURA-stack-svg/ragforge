@@ -48,6 +48,8 @@ class Response(BaseModel):
     retrieved: list[Source]
     latency_ms: int
     guarded: bool = False  # True if we skipped the LLM because retrieval found nothing
+    cached: bool = False  # True if served from the semantic cache
+    backend: str = ""  # which model answered (useful with the router)
 
 
 def build_prompt(question: str, hits: list[Hit]) -> str:
@@ -60,13 +62,50 @@ def build_prompt(question: str, hits: list[Hit]) -> str:
 
 
 class RAGPipeline:
-    def __init__(self, index: Index, llm: LLM, k: int = 5, min_bm25: float = 0.5, min_cosine: float = 0.15):
+    """retrieve (hybrid, optional query rewriting) -> rerank -> guard -> generate -> validate.
+
+    Every stage is optional so you can measure what each one is worth with the eval harness.
+    """
+
+    def __init__(
+        self,
+        index: Index,
+        llm: LLM,
+        k: int = 5,
+        min_bm25: float = 0.5,
+        min_cosine: float = 0.15,
+        reranker=None,
+        rewriter: LLM | None = None,
+        cache=None,
+        candidates: int = 20,
+    ):
         self.index, self.llm, self.k = index, llm, k
         self.min_bm25, self.min_cosine = min_bm25, min_cosine
+        self.reranker, self.rewriter, self.cache, self.candidates = reranker, rewriter, cache, candidates
+
+    def retrieve(self, question: str, k: int | None = None) -> list[Hit]:
+        k = k or self.k
+        pool = self.candidates if self.reranker else k
+        if self.rewriter is not None:
+            from .query import expand, fused_search
+
+            hits = fused_search(
+                self.index, expand(self.rewriter, question), k=pool, candidates=self.candidates
+            )
+        else:
+            hits = self.index.search(question, k=pool, candidates=self.candidates)
+        if self.reranker is not None:
+            hits = self.reranker.rerank(question, hits, k)
+        return hits[:k]
 
     def ask(self, question: str, k: int | None = None) -> Response:
         start = time.perf_counter()
-        hits = self.index.search(question, k=k or self.k)
+        if self.cache is not None and (cached := self.cache.get(question)) is not None:
+            return cached.model_copy(
+                update={"cached": True, "latency_ms": int((time.perf_counter() - start) * 1000)}
+            )
+
+        hits = self.retrieve(question, k)
         sources = [
             Source(
                 index=i,
@@ -99,7 +138,7 @@ class RAGPipeline:
 
         # Validate: drop citations that point at documents we never sent.
         valid = sorted({c for c in out.citations if 1 <= c <= len(hits)})
-        return Response(
+        resp = Response(
             question=question,
             answer=out.answer,
             answerable=out.answerable,
@@ -107,4 +146,8 @@ class RAGPipeline:
             citations=[sources[c - 1] for c in valid],
             retrieved=sources,
             latency_ms=int((time.perf_counter() - start) * 1000),
+            backend=getattr(self.llm, "name", type(self.llm).__name__),
         )
+        if self.cache is not None and resp.answerable:
+            self.cache.put(question, resp)
+        return resp

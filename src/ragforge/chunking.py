@@ -72,12 +72,26 @@ def chunk_text(text: str, source: str, size: int = 160, overlap: int = 40) -> li
     return chunks
 
 
+def read_pdf(path: str | Path) -> str:
+    """Extract text page by page; each page becomes a '# Page n' section so
+    chunks never straddle pages and citations can point at a page."""
+    from pypdf import PdfReader
+
+    reader = PdfReader(str(path))
+    pages = [(i + 1, (page.extract_text() or "").strip()) for i, page in enumerate(reader.pages)]
+    return "\n\n".join(f"# Page {n}\n{text}" for n, text in pages if text)
+
+
+def read_file(path: Path) -> str:
+    if path.suffix.lower() == ".pdf":
+        return read_pdf(path)
+    return path.read_text(encoding="utf-8")
+
+
 def load_directory(path: str | Path, size: int = 160, overlap: int = 40) -> list[Chunk]:
     root = Path(path)
-    files = sorted(p for p in root.rglob("*") if p.suffix.lower() in {".md", ".txt"})
+    files = sorted(p for p in root.rglob("*") if p.suffix.lower() in {".md", ".txt", ".pdf"})
     chunks: list[Chunk] = []
     for f in files:
-        chunks.extend(
-            chunk_text(f.read_text(encoding="utf-8"), f.relative_to(root).as_posix(), size, overlap)
-        )
+        chunks.extend(chunk_text(read_file(f), f.relative_to(root).as_posix(), size, overlap))
     return chunks
