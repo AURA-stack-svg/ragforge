@@ -21,11 +21,11 @@ class AskRequest(BaseModel):
 
 
 def _make_llm():
-    """RAGFORGE_BACKEND = claude (default) | offline | local | served."""
+    """RAGFORGE_BACKEND = local (default, free) | offline | served | claude (paid)."""
     backend = (
         "offline"
         if os.environ.get("RAGFORGE_OFFLINE") == "1"
-        else os.environ.get("RAGFORGE_BACKEND", "claude")
+        else os.environ.get("RAGFORGE_BACKEND", "local")
     )
     if backend == "offline":
         return FakeLLM()
@@ -43,7 +43,9 @@ def _make_llm():
             os.environ.get("RAGFORGE_BASE_URL", "http://localhost:8000/v1"),
             os.environ.get("RAGFORGE_SERVED_MODEL", "ragforge"),
         )
-    return ClaudeLLM(model=os.environ.get("RAGFORGE_MODEL", "claude-opus-5-5"))
+    if backend == "claude":
+        return ClaudeLLM(model=os.environ.get("RAGFORGE_MODEL", "claude-opus-5-5"))
+    raise ValueError(f"unknown RAGFORGE_BACKEND={backend!r}")
 
 
 @lru_cache(maxsize=1)

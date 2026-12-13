@@ -3,7 +3,9 @@
 [![ci](https://github.com/AURA-stack-svg/ragforge/actions/workflows/ci.yml/badge.svg)](https://github.com/AURA-stack-svg/ragforge/actions/workflows/ci.yml) ![python](https://img.shields.io/badge/python-3.12-blue) ![torch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c) ![license](https://img.shields.io/badge/license-MIT-green)
 
 **Production RAG, plus your own LLM: from a GPT written from scratch, to fine-tuning, alignment, distillation,
-quantization and serving, benchmarked against a frontier model.**
+quantization and serving, benchmarked against a bigger model. 100% free: runs on a laptop, no API keys.**
+
+👉 **[See it explained interactively](https://aura-stack-svg.github.io/ragforge/)**: before/after answers from each model, training curves, and a live search demo.
 
 RAGForge answers questions about a document set with citations you can check. Then it asks the question every
 AI team faces: *can a small model we own replace the expensive API call, and where does it break?* To answer it,
@@ -27,7 +29,7 @@ flowchart TB
         SFT --> MERGE[Merge adapter] --> QUANT[int8 / GGUF] --> SERVE[vLLM / Ollama<br/>OpenAI-compatible]
     end
     SERVE --> LLM
-    LLM --> ROUTER{Cascade router<br/>small model first,<br/>Claude on low confidence}
+    LLM --> ROUTER{Cascade router<br/>small model first,<br/>Qwen2.5-1.5B on low confidence}
     ROUTER --> BENCH[Benchmark: quality vs latency vs $]
 ```
 
@@ -41,14 +43,14 @@ flowchart TB
 | **LoRA from scratch** | `LoRALinear` (frozen W + scaled BA), injection into attention, trainable-parameter report, exact merge | `models/lora.py` |
 | **Knowledge distillation from scratch** | Hinton KD loss: temperature-softened KL + hard-label CE | `models/gpt.py` |
 | **Quantization from scratch** | Per-row absmax int8/int4, an `Int8Linear` layer, error analysis; compared with PyTorch dynamic int8 on size, latency and perplexity | `models/quantize.py` |
-| **Training data engineering** | Hand-written seed set, synthetic QA generation with Claude as teacher, near-duplicate **leakage filter** against the eval set, forced-unanswerable examples, hard-negative preference pairs | `models/data.py` |
+| **Training data engineering** | Hand-written seed set, synthetic QA generation with any teacher model (local Qwen by default), near-duplicate **leakage filter** against the eval set, forced-unanswerable examples, hard-negative preference pairs | `models/data.py` |
 | **Supervised fine-tuning** | LoRA and **QLoRA** (4-bit NF4) SFT with TRL on SmolLM2 / Qwen, completion-only loss | `models/sft.py` |
 | **Preference alignment** | **DPO** on rejected answers that drop citations, cite the wrong source, refuse wrongly or hallucinate | `models/dpo.py` |
-| **Model distillation** | Sequence-level (Claude → synthetic data → student) and **on-policy GKD** (SmolLM2-360M teacher → 135M student) | `models/data.py`, `models/distill.py` |
+| **Model distillation** | Sequence-level (teacher → synthetic data → student) and **on-policy GKD** (SmolLM2-360M teacher → 135M student) | `models/data.py`, `models/distill.py` |
 | **Model serving** | Merge the adapter to safetensors, export for vLLM / llama.cpp GGUF / Ollama, and serve through any **OpenAI-compatible** endpoint with JSON-schema constrained decoding | `models/merge.py`, `llm.py` |
 | **Inference optimization** | int8 weights, greedy decoding, latency p50, semantic cache | `models/quantize.py`, `cache.py` |
-| **LLM routing** | Cascade: the small model answers first; escalate to Claude on parse failure, missing citations or low confidence; track the escalation rate | `router.py` |
-| **Benchmarking** | Open model vs fine-tuned vs Claude vs cascade: answer accuracy, refusal accuracy, citation precision, faithfulness, p50 latency, $/1k queries | `bench.py` |
+| **LLM routing** | Cascade: the small model answers first; escalate to a bigger free model (Qwen2.5-1.5B) on parse failure, missing citations or low confidence; track the escalation rate | `router.py` |
+| **Benchmarking** | Base vs SFT vs SFT+DPO vs an 11× bigger model vs cascade: answer accuracy, refusal accuracy, citation precision, faithfulness, p50 latency, $/1k queries | `bench.py` |
 
 ### Application-level skills
 
@@ -63,19 +65,32 @@ flowchart TB
 | **Structured outputs** | JSON-schema-constrained answers: `answer`, `citations`, `confidence`, `answerable` | `pipeline.py`, `llm.py` |
 | **Hallucination control** | Relevance guard (skips the LLM entirely), citation validation, prompt-injection-safe context wrapping | `pipeline.py` |
 | **Evals** | Hit rate, MRR, refusal accuracy, citation precision, LLM-as-judge faithfulness; **CI gates** | `evals.py` |
-| **Serving** | FastAPI, Docker, Streamlit UI, pluggable backends (Claude / local / vLLM) | `api.py`, `ui.py` |
+| **Serving** | FastAPI, Docker, Streamlit UI, pluggable backends (local / vLLM / Ollama / optional Claude) | `api.py`, `ui.py` |
 
 ## Quickstart
 
 ```bash
 uv sync --all-extras
 uv run ragforge ingest data/docs
-uv run ragforge ask "What does error LMN-422 mean?" --offline           # $0 extractive baseline
-uv run ragforge ask "Can I get my money back on a yearly plan?" --rerank cross --rewrite
-uv run streamlit run src/ragforge/ui.py
+uv run ragforge model download                                         # trained adapters from the GitHub release
+uv run ragforge ask "Can I get a refund on an annual plan?" --backend local --adapter runs/sft-smollm2-135m
+uv run ragforge ask "What does error LMN-422 mean?" --offline           # no model at all: extractive baseline
+uv run streamlit run src/ragforge/ui.py                                 # the app: switch models and compare
 ```
 
-Claude as the answer model: `ant auth login` (or set `ANTHROPIC_API_KEY`), then drop `--offline`.
+Everything is free by default. Any OpenAI-compatible server works too (`--backend served --base-url ...` for
+Ollama, LM Studio or vLLM), and Claude is an optional paid backend (`--backend claude`).
+
+### Where are the model weights?
+
+Trained weights are **not committed to git**, on purpose: git stores every version of every file forever, so
+binary weights bloat the repo for everyone who clones it, and GitHub rejects files over 100 MB. Instead:
+
+- **LoRA adapters are tiny.** Fine-tuning only trains 3.5% of the model, so each adapter is ~19 MB, not the full
+  540 MB model. The base model (SmolLM2-135M) is downloaded from Hugging Face as usual.
+- **They're attached to a [GitHub Release](https://github.com/AURA-stack-svg/ragforge/releases/tag/v0.3.0)**
+  (versioned binary downloads, outside git history). `ragforge model download` fetches and unpacks them into `runs/`.
+- To publish new ones: `ragforge model package` writes `dist/*.tar.gz`, then attach them to a release.
 
 ### Build your own model
 
@@ -83,13 +98,13 @@ Claude as the answer model: `ant auth login` (or set `ANTHROPIC_API_KEY`), then 
 # 1. A GPT from scratch (~1 min on a laptop)
 uv run ragforge model gpt-train --data data/docs --steps 600 --out runs/gpt
 
-# 2. Training data: seed QA + (optional) Claude-generated synthetic QA, leakage-filtered
+# 2. Training data: seed QA + (optional) teacher-generated synthetic QA, leakage-filtered
 uv run ragforge data sft   --out data/train/sft.jsonl
 uv run ragforge data prefs --out data/train/prefs.jsonl
-uv run ragforge data synth --out data/train/synth.jsonl            # needs Claude
+uv run ragforge data synth --out data/train/synth.jsonl            # teacher: local Qwen (free)
 
 # 3. Fine-tune, align, distill
-uv run ragforge model sft     --data data/train/sft.jsonl   --out runs/sft --epochs 4   # add --qlora on CUDA
+uv run ragforge model sft     --data data/train/sft.jsonl   --out runs/sft --epochs 3   # add --qlora on CUDA; 8 GB Mac: --batch-size 1 --grad-accum 4
 uv run ragforge model dpo     --data data/train/prefs.jsonl --adapter runs/sft --out runs/dpo
 uv run ragforge model distill --data data/train/sft.jsonl   --out runs/distill
 
@@ -100,7 +115,8 @@ vllm serve runs/merged --served-model-name ragforge                    # on a GP
 uv run ragforge ask "..." --backend served --base-url http://localhost:8000/v1
 
 # 5. Benchmark everything on the golden set
-uv run ragforge bench --backends offline,local,local-sft,claude,cascade --adapter runs/sft
+uv run ragforge bench --adapter runs/sft --dpo-adapter runs/dpo \
+    --backends offline,local,local-sft,local-dpo,local-large,cascade --dump docs/answers.json
 ```
 
 No GPU? [`notebooks/train_on_colab.ipynb`](notebooks/train_on_colab.ipynb) runs the whole pipeline on a free Colab T4.
@@ -118,7 +134,7 @@ No GPU? [`notebooks/train_on_colab.ipynb`](notebooks/train_on_colab.ipynb) runs 
 LoRA SFT on 43 hand-written examples (3 epochs, r=16 on all attention + MLP projections: 4.9M trainable parameters, 3.5% of the model) took the base model from
 almost never producing a usable, cited answer to answering half the questions with valid citations. Training loss
 fell from 1.99 to 0.54 and token accuracy rose from 57% to 88%. Refusal accuracy didn't move: that is DPO's job (the
-preference pairs target exactly this), and the cascade router sends the uncertain cases to Claude. Run
+preference pairs target exactly this), and the cascade router sends the uncertain cases to a bigger model. Run
 `ragforge bench --backends ...,claude,cascade` with an API key to add the frontier-model and cascade rows. A
 135M model is deliberately tiny so this runs on a laptop; with the Colab notebook, swap in a 0.5-1.5B base.
 
@@ -171,7 +187,7 @@ notebooks/            Colab GPU notebook
   near-duplicates of eval questions (Jaccard ≥ 0.6). Without that, fine-tuning numbers are meaningless.
 - **Teach refusal explicitly.** 25% of SFT examples have the evidence removed, and the target is "not answerable".
   DPO then penalises the two failure modes that matter in RAG: hallucinating, and refusing when the answer is there.
-- **Small model first, frontier model on doubt.** The cascade sends only low-confidence or uncited answers to Claude.
+- **Small model first, frontier model on doubt.** The cascade sends only low-confidence or uncited answers to the bigger model.
   The escalation rate is the number that decides the cost.
 - **Constrained decoding for small models.** vLLM's JSON-schema decoding makes a 135M model emit valid JSON;
   `_salvage` handles the backends that can't.

@@ -31,6 +31,7 @@ def train_on_policy(
     batch_size: int = 2,
     beta: float = 0.5,
     temperature: float = 0.9,
+    max_completion_length: int = 160,  # our answers are ~100 tokens; caps teacher/student logit memory
 ) -> dict:
     from datasets import Dataset
     from trl import DistillationConfig, DistillationTrainer
@@ -48,6 +49,8 @@ def train_on_policy(
         report_to="none",
         beta=beta,
         temperature=temperature,
+        max_completion_length=max_completion_length,
+        gradient_checkpointing=True,
     )
     trainer = DistillationTrainer(
         model=student,

@@ -18,12 +18,13 @@ import sys
 from .llm import DEFAULT_MODEL, JUDGE_MODEL
 
 SMOL = "HuggingFaceTB/SmolLM2-135M-Instruct"
+LARGE = "Qwen/Qwen2.5-1.5B-Instruct"  # free "strong" model: cascade fallback, judge, synthetic-data teacher
 
 
 def add_backend_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--backend", default="claude", choices=["claude", "offline", "local", "served", "cascade"])
+    p.add_argument("--backend", default="local", choices=["claude", "offline", "local", "served", "cascade"])
     p.add_argument("--offline", action="store_true", help="shortcut for --backend offline")
-    p.add_argument("--model", default=DEFAULT_MODEL, help="Claude model")
+    p.add_argument("--model", default=DEFAULT_MODEL, help="Claude model (only for --backend claude)")
     p.add_argument("--base", default=SMOL, help="open model for --backend local")
     p.add_argument("--adapter", default=None, help="LoRA adapter dir for --backend local")
     p.add_argument("--int8", action="store_true", help="quantize the local model to int8 (CPU)")
@@ -49,7 +50,7 @@ def make_backend(a, kind: str | None = None):
     if kind == "served":
         return OpenAICompatLLM(a.base_url, a.served_model)
     if kind == "cascade":
-        return CascadeLLM(HFLocalLLM(a.base, adapter=a.adapter), ClaudeLLM(model=a.model))
+        return CascadeLLM(HFLocalLLM(a.base, adapter=a.adapter), HFLocalLLM(LARGE, max_new_tokens=200))
     raise ValueError(kind)
 
 
@@ -100,6 +101,14 @@ def cmd_model(a) -> dict | list:
             grad_accum=a.grad_accum,
             qlora=a.qlora,
         )
+    if a.task == "download":
+        from .models.hub import download
+
+        return {"downloaded": download(dest="runs" if a.out == "runs/model" else a.out)}
+    if a.task == "package":
+        from .models.hub import package
+
+        return {"packaged": [str(p) for p in package(out="dist" if a.out == "runs/model" else a.out)]}
     if a.task == "dpo":
         from .models.dpo import train_dpo
 
@@ -110,11 +119,19 @@ def cmd_model(a) -> dict | list:
             sft_adapter=a.adapter,
             epochs=a.epochs,
             max_steps=a.max_steps,
+            batch_size=a.batch_size,
+            grad_accum=a.grad_accum,
         )
     if a.task == "distill":
         from .models.distill import train_on_policy
 
-        return train_on_policy(load_jsonl(a.data), a.out, student=a.base, max_steps=max(a.max_steps, 1))
+        return train_on_policy(
+            load_jsonl(a.data),
+            a.out,
+            student=a.base,
+            max_steps=a.max_steps if a.max_steps > 0 else 40,
+            batch_size=a.batch_size if a.batch_size != 4 else 1,
+        )
     if a.task == "merge":
         from .models.merge import merge_adapter
 
@@ -155,10 +172,12 @@ def main(argv: list[str] | None = None) -> int:
     data.add_argument("--seed-qa", default="data/train/seed_qa.jsonl")
     data.add_argument("--eval-cases", default="evals/golden.jsonl", help="dropped from training (leakage)")
     data.add_argument("--out", required=True)
-    data.add_argument("--teacher", default=DEFAULT_MODEL)
+    data.add_argument("--teacher", default=LARGE, help="local model id, or a claude-* model (paid)")
 
     model = sub.add_parser("model", help="train / merge / quantize models")
-    model.add_argument("task", choices=["gpt-train", "sft", "dpo", "distill", "merge", "quantize"])
+    model.add_argument(
+        "task", choices=["gpt-train", "sft", "dpo", "distill", "merge", "quantize", "download", "package"]
+    )
     model.add_argument("--data", default="data/train/sft.jsonl")
     model.add_argument("--batch-size", type=int, default=4)
     model.add_argument("--grad-accum", type=int, default=1, help="effective batch = batch-size x grad-accum")
@@ -174,6 +193,22 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("cases", nargs="?", default="evals/golden.jsonl")
     b.add_argument("--backends", default="offline,local", help="offline,local,local-sft,claude,cascade")
     b.add_argument("--adapter", default=None, help="LoRA adapter for local-sft / cascade")
+    b.add_argument("--dpo-adapter", default=None, help="DPO adapter trained on top of --adapter (local-dpo)")
+    b.add_argument(
+        "--distill-adapter", default="runs/distill-360m-to-135m", help="student adapter (local-distill)"
+    )
+    b.add_argument(
+        "--large", default="Qwen/Qwen2.5-1.5B-Instruct", help="free local model for local-large/cascade"
+    )
+    b.add_argument(
+        "--fallback",
+        default="local-large",
+        choices=["local-large", "claude"],
+        help="where the cascade escalates: a bigger free local model (default) or Claude (paid)",
+    )
+    b.add_argument(
+        "--dump", default=None, help="write every backend's per-question answers to this JSON file"
+    )
     b.add_argument("--base", default=SMOL)
     b.add_argument("--model", default=DEFAULT_MODEL)
     b.add_argument("--out", default="reports/bench.md")
@@ -211,9 +246,10 @@ def main(argv: list[str] | None = None) -> int:
         index = Index.load(a.index, get_embedder(a.embedder))
         evalq = [r["question"] for r in d.load_jsonl(a.eval_cases)]
         if a.kind == "synth":
-            from .llm import ClaudeLLM
+            from .llm import ClaudeLLM, HFLocalLLM
 
-            rows = d.drop_leaks(d.synthesize(index, ClaudeLLM(model=a.teacher)), evalq)
+            teacher = ClaudeLLM(model=a.teacher) if a.teacher.startswith("claude") else HFLocalLLM(a.teacher)
+            rows = d.drop_leaks(d.synthesize(index, teacher), evalq)
         else:
             seed = d.drop_leaks(d.load_jsonl(a.seed_qa), evalq)
             rows = d.build_sft(index, seed) if a.kind == "sft" else d.build_preferences(index, seed)
@@ -233,20 +269,34 @@ def main(argv: list[str] | None = None) -> int:
         from .retrieval import Index, get_embedder
         from .router import CascadeLLM
 
+        def small():
+            return HFLocalLLM(a.base, adapter=",".join(x for x in (a.adapter, a.dpo_adapter) if x))
+
+        def strong():
+            return (
+                HFLocalLLM(a.large, max_new_tokens=200)
+                if a.fallback == "local-large"
+                else ClaudeLLM(model=a.model)
+            )
+
         makers = {
             "offline": lambda: FakeLLM(),
             "local": lambda: HFLocalLLM(a.base),
             "local-sft": lambda: HFLocalLLM(a.base, adapter=a.adapter),
+            "local-dpo": lambda: HFLocalLLM(a.base, adapter=f"{a.adapter},{a.dpo_adapter}"),
+            "local-distill": lambda: HFLocalLLM(a.base, adapter=a.distill_adapter),
             "local-sft-int8": lambda: HFLocalLLM(a.base, adapter=a.adapter, quantize_int8=True),
+            "local-large": lambda: HFLocalLLM(a.large, max_new_tokens=200),
             "claude": lambda: ClaudeLLM(model=a.model),
-            "cascade": lambda: CascadeLLM(HFLocalLLM(a.base, adapter=a.adapter), ClaudeLLM(model=a.model)),
+            "cascade": lambda: CascadeLLM(small(), strong()),
         }
         index = Index.load(a.index, get_embedder(a.embedder))
-        backends = {}
-        for n in a.backends.split(","):
-            llm = makers[n]()
-            backends[getattr(llm, "name", n) if n != "offline" else "extractive-baseline"] = llm
-        rows = bench(index, backends, load_cases(a.cases), k=a.k)
+        backends = {n: makers[n] for n in a.backends.split(",")}  # factories: load one model at a time
+        dump: dict = {}
+        rows = bench(index, backends, load_cases(a.cases), k=a.k, dump=dump)
+        if a.dump:
+            Path(a.dump).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.dump).write_text(json.dumps({"metrics": rows, "answers": dump}, indent=1))
         md = to_markdown(rows)
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(md + "\n")
@@ -261,15 +311,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     from .evals import load_cases, run_eval, write_report
-    from .llm import ClaudeLLM, FakeLLM
+    from .llm import ClaudeLLM, FakeLLM, HFLocalLLM
 
-    judge = (
-        None
-        if a.no_judge
-        else (
-            FakeLLM() if a.backend == "offline" or a.offline else ClaudeLLM(model=a.judge_model, effort="low")
-        )
-    )
+    if a.no_judge:
+        judge = None
+    elif a.backend == "offline" or a.offline:
+        judge = FakeLLM()
+    elif a.backend == "claude":
+        judge = ClaudeLLM(model=a.judge_model, effort="low")
+    else:
+        judge = HFLocalLLM(LARGE, max_new_tokens=200)  # free judge
     result = run_eval(pipeline, load_cases(a.cases), judge)
     if a.gate:
         gated = set(a.gate.split(","))

@@ -22,8 +22,9 @@ def train_dpo(
     sft_adapter: str | None = None,
     beta: float = 0.1,
     epochs: float = 1,
-    lr: float = 5e-6,
+    lr: float = 5e-5,  # LoRA needs ~10x the full-fine-tuning DPO learning rate
     batch_size: int = 4,
+    grad_accum: int = 1,
     max_steps: int = -1,
     seed: int = 0,
 ) -> dict:
@@ -47,7 +48,8 @@ def train_dpo(
         max_steps=max_steps,
         learning_rate=lr,
         per_device_train_batch_size=batch_size,
-        logging_steps=5,
+        gradient_accumulation_steps=grad_accum,
+        logging_steps=2,
         save_strategy="no",
         report_to="none",
         seed=seed,

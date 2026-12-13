@@ -19,9 +19,24 @@ from .pipeline import RAGPipeline
 from .retrieval import Index
 
 
-def bench(index: Index, backends: dict[str, object], cases: list[Case], judge=None, k: int = 4) -> list[dict]:
+def bench(
+    index: Index,
+    backends: dict[str, object],
+    cases: list[Case],
+    judge=None,
+    k: int = 4,
+    dump: dict | None = None,
+) -> list[dict]:
+    """backends maps a label to an LLM or a zero-arg factory. Factories are loaded one at a time and
+    released afterwards, so several local models can be compared on an 8 GB laptop."""
+    import gc
+
     rows = []
-    for name, llm in backends.items():
+    for label, llm in backends.items():
+        name = label
+        if callable(llm) and not hasattr(llm, "structured"):  # a factory: label it by the model it builds
+            llm = llm()
+            name = getattr(llm, "name", label) if label != "offline" else "extractive-baseline"
         pipe = RAGPipeline(index, llm, k=k)
         latencies = []
         orig_ask = pipe.ask
@@ -47,6 +62,16 @@ def bench(index: Index, backends: dict[str, object], cases: list[Case], judge=No
         if hasattr(llm, "escalation_rate"):
             row["escalation_rate"] = round(llm.escalation_rate, 3)
         rows.append(row)
+        if dump is not None:
+            dump[name] = [
+                {
+                    k2: r.get(k2)
+                    for k2 in ("question", "answer", "expected_answerable", "predicted_answerable", "cited")
+                }
+                for r in result["rows"]
+            ]
+        del llm, pipe
+        gc.collect()
     return rows
 
 

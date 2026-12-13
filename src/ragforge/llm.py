@@ -247,19 +247,23 @@ class HFLocalLLM:
         self.device = device or (
             "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
         )
-        self.tok = AutoTokenizer.from_pretrained(adapter or base)
-        model = AutoModelForCausalLM.from_pretrained(base)
-        if adapter:
+        # adapter may be a stack, merged in order: "runs/sft,runs/dpo" (DPO was trained on top of SFT)
+        adapters = [a for a in (adapter or "").split(",") if a]
+        self.tok = AutoTokenizer.from_pretrained(adapters[0] if adapters else base)
+        # fp16 on GPU halves memory (a 1.5B model: ~3 GB instead of ~6 GB); fp32 on CPU for speed/accuracy
+        half = self.device != "cpu" and not quantize_int8
+        model = AutoModelForCausalLM.from_pretrained(base, dtype=torch.float16 if half else torch.float32)
+        for ad in adapters:
             from peft import PeftModel
 
-            model = PeftModel.from_pretrained(model, adapter).merge_and_unload()
+            model = PeftModel.from_pretrained(model, ad).merge_and_unload()
         if quantize_int8:
             from .models.quantize import int8_dynamic
 
             model, self.device = int8_dynamic(model), "cpu"
         self.model = model.to(self.device).eval()
         self.max_new_tokens = max_new_tokens
-        self.name = f"{base.split('/')[-1]}{'+' + Path(adapter).name if adapter else ''}{'-int8' if quantize_int8 else ''}"
+        self.name = f"{base.split('/')[-1]}{''.join('+' + Path(a).name for a in adapters)}{'-int8' if quantize_int8 else ''}"
         self.usage = Usage()
 
     def generate(self, system: str, prompt: str) -> str:

@@ -2,7 +2,7 @@
 
 Three datasets, three techniques:
 
-1. **Synthetic data generation** (`synthesize`): a strong *teacher* model (Claude)
+1. **Synthetic data generation** (`synthesize`): a stronger *teacher* model (local Qwen2.5-1.5B by default, or Claude)
    reads each chunk and writes question/answer pairs. This is sequence-level
    distillation, the most common way companies make small models good at one task.
 2. **SFT examples** (`build_sft`): chat-formatted (system, user = retrieved context +
