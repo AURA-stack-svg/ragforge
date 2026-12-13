@@ -148,6 +148,8 @@ def build_preferences(index: Index, rows: list[dict], k: int = 4, seed: int = 0)
                 _answer_json(row["answer"], [], True, "high"),  # no citation
                 _answer_json(f"{row['answer']} [{wrong}]", [wrong], True, "high"),  # wrong citation
                 _answer_json(IDK, [], False, "low"),  # refuses an answerable question
+                f"Here is the answer: {chosen}",  # prose around the JSON: breaks the parser
+                chosen[: len(chosen) // 2],  # cut off mid-way
             ]
         else:
             rejects = [_answer_json("Yes, Lumen supports that. [1]", [1], True, "high")]  # hallucination

@@ -15,3 +15,91 @@
 {"question": "Does Lumen offer a mobile app for iOS?", "expected_sources": [], "answerable": false}
 {"question": "Who is the CEO of Lumen Analytics?", "expected_sources": [], "answerable": false}
 {"question": "What is the weather in Paris today?", "expected_sources": [], "answerable": false}
+{"question": "How many destinations can a Growth workspace add?", "expected_sources": ["integrations.md"]}
+{"question": "How often do Enterprise warehouse syncs run?", "expected_sources": ["integrations.md"]}
+{"question": "How does Lumen deduplicate events coming from Segment?", "expected_sources": ["integrations.md"]}
+{"question": "What does the Salesforce integration copy?", "expected_sources": ["integrations.md"]}
+{"question": "What does the Slack integration post?", "expected_sources": ["integrations.md"]}
+{"question": "How often do Starter destinations sync?", "expected_sources": ["integrations.md"]}
+{"question": "How does the tracker send remaining events when a tab is closed?", "expected_sources": ["sdks.md"]}
+{"question": "When does the lmn_aid cookie expire?", "expected_sources": ["sdks.md"]}
+{"question": "Are events sent before login linked to the user after identify?", "expected_sources": ["sdks.md"]}
+{"question": "What must I do before a serverless function exits when using the Python SDK?", "expected_sources": ["sdks.md"]}
+{"question": "What is the npm package for the Node.js server SDK?", "expected_sources": ["sdks.md"]}
+{"question": "What happens to events beyond the Node queue limit?", "expected_sources": ["sdks.md"]}
+{"question": "What should I do on shutdown with the Go client?", "expected_sources": ["sdks.md"]}
+{"question": "How many properties can one event have?", "expected_sources": ["events.md"]}
+{"question": "What naming style does Lumen recommend for events?", "expected_sources": ["events.md"]}
+{"question": "What timestamp is used if I don't send one?", "expected_sources": ["events.md"]}
+{"question": "How old can an event's timestamp be before it is rejected?", "expected_sources": ["events.md"]}
+{"question": "What happens to retried events if no event_id is sent?", "expected_sources": ["events.md"]}
+{"question": "What happens to events when a profile is deleted?", "expected_sources": ["events.md"]}
+{"question": "Do new user properties overwrite old values?", "expected_sources": ["events.md"]}
+{"question": "What is the default funnel conversion window?", "expected_sources": ["dashboards.md"]}
+{"question": "What is the longest conversion window allowed?", "expected_sources": ["dashboards.md"]}
+{"question": "How many charts fit on one dashboard?", "expected_sources": ["dashboards.md"]}
+{"question": "Can funnels count total conversions instead of unique users?", "expected_sources": ["dashboards.md"]}
+{"question": "What is the row limit for CSV exports?", "expected_sources": ["dashboards.md"]}
+{"question": "Can charts be broken down by user properties?", "expected_sources": ["dashboards.md"]}
+{"question": "Can a Member create dashboards?", "expected_sources": ["accounts.md"]}
+{"question": "Who can delete a workspace?", "expected_sources": ["accounts.md"]}
+{"question": "What happens to the old Owner after transferring ownership?", "expected_sources": ["accounts.md"]}
+{"question": "Can admins force everyone to use two-factor authentication?", "expected_sources": ["accounts.md"]}
+{"question": "How quickly is access removed after deprovisioning in the identity provider?", "expected_sources": ["accounts.md"]}
+{"question": "After how long do inactive browser sessions end?", "expected_sources": ["accounts.md"]}
+{"question": "What does the audit log record?", "expected_sources": ["accounts.md"]}
+{"question": "How long does Lumen take to delete a person's data after a request?", "expected_sources": ["privacy.md"]}
+{"question": "Does Lumen store full IP addresses?", "expected_sources": ["privacy.md"]}
+{"question": "What does cookieless mode use instead of a cookie?", "expected_sources": ["privacy.md"]}
+{"question": "How much notice is given before a new sub-processor is added?", "expected_sources": ["privacy.md"]}
+{"question": "Which API endpoint handles GDPR deletion requests?", "expected_sources": ["privacy.md"]}
+{"question": "What credit applies when uptime is below 99.95%?", "expected_sources": ["sla.md"]}
+{"question": "How is the Enterprise SLA measured?", "expected_sources": ["sla.md"]}
+{"question": "How soon must a service credit be requested?", "expected_sources": ["sla.md"]}
+{"question": "How quickly is a Severity 1 incident first communicated?", "expected_sources": ["sla.md"]}
+{"question": "Are events lost when the web app is down?", "expected_sources": ["sla.md"]}
+{"question": "When does planned maintenance happen?", "expected_sources": ["sla.md"]}
+{"question": "How do Starter customers pay?", "expected_sources": ["billing.md"]}
+{"question": "Which currencies can I pay in?", "expected_sources": ["billing.md"]}
+{"question": "Is sales tax charged to US customers?", "expected_sources": ["billing.md"]}
+{"question": "What happens to my workspace if all payment retries fail?", "expected_sources": ["billing.md"]}
+{"question": "Are upgrades charged immediately?", "expected_sources": ["billing.md"]}
+{"question": "What discount do universities get?", "expected_sources": ["billing.md"]}
+{"question": "Who receives invoices by email?", "expected_sources": ["billing.md"]}
+{"question": "What history do anomaly alerts compare against?", "expected_sources": ["alerts.md"]}
+{"question": "Can an alert fire twice in the same day?", "expected_sources": ["alerts.md"]}
+{"question": "Which plan supports PagerDuty alerts?", "expected_sources": ["alerts.md"]}
+{"question": "How many alerts can a Starter workspace have active?", "expected_sources": ["alerts.md"]}
+{"question": "How long can an alert be snoozed?", "expected_sources": ["alerts.md"]}
+{"question": "How long until new events appear in charts?", "expected_sources": ["troubleshooting.md"]}
+{"question": "How do I turn on debug logging in the browser tracker?", "expected_sources": ["troubleshooting.md"]}
+{"question": "What does error LMN-500 mean?", "expected_sources": ["troubleshooting.md"]}
+{"question": "Can I retry a request that returned LMN-500?", "expected_sources": ["troubleshooting.md"]}
+{"question": "How do I fix a batch that is over 1 MB?", "expected_sources": ["troubleshooting.md"]}
+{"question": "How many events does the debugger show?", "expected_sources": ["troubleshooting.md"]}
+{"question": "How much does Starter cost?", "expected_sources": ["pricing.md"]}
+{"question": "Does Enterprise include a customer success manager?", "expected_sources": ["pricing.md"]}
+{"question": "Can annual plans be refunded in the first month?", "expected_sources": ["refunds.md"]}
+{"question": "Can Enterprise customers use their own encryption key?", "expected_sources": ["security.md"]}
+{"question": "What header tells me how long to wait after a 429?", "expected_sources": ["api.md"]}
+{"question": "Can a token access multiple workspaces?", "expected_sources": ["api.md"]}
+{"question": "Which server-side languages have SDKs?", "expected_sources": ["onboarding.md"]}
+{"question": "How many key events should be defined in the first week?", "expected_sources": ["onboarding.md"]}
+{"question": "Does Lumen integrate with Shopify?", "expected_sources": [], "answerable": false}
+{"question": "Who is Lumen's head of sales?", "expected_sources": [], "answerable": false}
+{"question": "What is the maximum number of workspaces per account?", "expected_sources": [], "answerable": false}
+{"question": "Does Lumen offer on-premise installation?", "expected_sources": [], "answerable": false}
+{"question": "What is Lumen's Net Promoter Score?", "expected_sources": [], "answerable": false}
+{"question": "How many data centers does Lumen run?", "expected_sources": [], "answerable": false}
+{"question": "Does Lumen support HIPAA?", "expected_sources": [], "answerable": false}
+{"question": "What time zone is the support team in?", "expected_sources": [], "answerable": false}
+{"question": "Can I rename an event after it is sent?", "expected_sources": [], "answerable": false}
+{"question": "What is the bitrate of Lumen's video tutorials?", "expected_sources": [], "answerable": false}
+{"question": "Does Lumen have an Android SDK?", "expected_sources": [], "answerable": false}
+{"question": "What was Lumen's uptime last year?", "expected_sources": [], "answerable": false}
+{"question": "How tall is the Eiffel Tower?", "expected_sources": [], "answerable": false}
+{"question": "Does Lumen offer a reseller program?", "expected_sources": [], "answerable": false}
+{"question": "What is the maximum number of API keys per workspace?", "expected_sources": [], "answerable": false}
+{"question": "Who wrote Lumen's tracker?", "expected_sources": [], "answerable": false}
+{"question": "Can dashboards be embedded in Notion?", "expected_sources": [], "answerable": false}
+{"question": "What color is Lumen's logo?", "expected_sources": [], "answerable": false}

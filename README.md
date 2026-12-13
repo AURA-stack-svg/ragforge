@@ -67,6 +67,9 @@ flowchart TB
 | **Hallucination control** | Relevance guard (skips the LLM entirely), citation validation, prompt-injection-safe context wrapping | `pipeline.py` |
 | **Evals** | Hit rate, MRR, refusal accuracy, citation precision, LLM-as-judge faithfulness; **CI gates** | `evals.py` |
 | **Serving** | FastAPI, Docker, Streamlit UI, pluggable backends (local / vLLM / Ollama / optional Claude) | `api.py`, `ui.py` |
+| **Monitoring & drift** | Prometheus metrics, label-free drift signals (refusal rate, low-confidence rate, retrieval score), alert rules, Grafana dashboard | `monitoring.py`, `monitoring/` |
+| **Load testing** | Concurrent users, p50/p95/p99 latency, throughput, error rate | `loadtest.py` |
+| **Feedback loop** | 👍/👎 in the app and API; thumbs-down answers become candidate eval cases | `monitoring.py`, `ui.py` |
 
 ## Quickstart
 
@@ -74,7 +77,8 @@ flowchart TB
 uv sync --all-extras
 uv run ragforge ingest data/docs
 uv run ragforge model download                                         # trained adapters from the GitHub release
-uv run ragforge ask "Can I get a refund on an annual plan?" --backend local --adapter runs/sft-smollm2-135m
+uv run ragforge ask "Can I get a refund on an annual plan?" --backend local \
+    --base Qwen/Qwen2.5-0.5B-Instruct --adapter runs/sft-qwen2.5-0.5b    # the best model (89%)
 uv run ragforge ask "What does error LMN-422 mean?" --offline           # no model at all: extractive baseline
 uv run streamlit run src/ragforge/ui.py                                 # the app: switch models and compare
 ```
@@ -87,9 +91,9 @@ Ollama, LM Studio or vLLM), and Claude is an optional paid backend (`--backend c
 Trained weights are **not committed to git**, on purpose: git stores every version of every file forever, so
 binary weights bloat the repo for everyone who clones it, and GitHub rejects files over 100 MB. Instead:
 
-- **LoRA adapters are tiny.** Fine-tuning only trains 3.5% of the model, so each adapter is ~19 MB, not the full
-  540 MB model. The base model (SmolLM2-135M) is downloaded from Hugging Face as usual.
-- **They're attached to a [GitHub Release](https://github.com/AURA-stack-svg/ragforge/releases/tag/v0.3.0)**
+- **LoRA adapters are tiny.** Fine-tuning only trains a few percent of the model, so each adapter is 19-35 MB, not the
+  full 540 MB-2 GB model. The base model (SmolLM2-135M) is downloaded from Hugging Face as usual.
+- **They're attached to a [GitHub Release](https://github.com/AURA-stack-svg/ragforge/releases/tag/v0.4.0)**
   (versioned binary downloads, outside git history). `ragforge model download` fetches and unpacks them into `runs/`.
 - To publish new ones: `ragforge model package` writes `dist/*.tar.gz`, then attach them to a release.
 
@@ -104,10 +108,12 @@ uv run ragforge data sft   --out data/train/sft.jsonl
 uv run ragforge data prefs --out data/train/prefs.jsonl
 uv run ragforge data synth --out data/train/synth.jsonl            # teacher: local Qwen (free)
 
-# 3. Fine-tune, align, distill
-uv run ragforge model sft     --data data/train/sft.jsonl   --out runs/sft --epochs 3   # add --qlora on CUDA; 8 GB Mac: --batch-size 1 --grad-accum 4
-uv run ragforge model dpo     --data data/train/prefs.jsonl --adapter runs/sft --out runs/dpo
-uv run ragforge model distill --data data/train/sft.jsonl   --out runs/distill
+# 3. Fine-tune, align, distill (8 GB Mac: add --batch-size 1 --grad-accum 4; CUDA: --qlora for bigger bases)
+uv run ragforge model sft --out runs/sft --epochs 3                                        # 135M, ~5 min
+uv run ragforge model dpo --data data/train/prefs.jsonl --adapter runs/sft --out runs/dpo --epochs 1
+uv run ragforge model sft --base HuggingFaceTB/SmolLM2-360M-Instruct --out runs/sft-360m   # the teacher
+uv run ragforge model distill --adapter runs/sft --teacher-adapter runs/sft-360m --out runs/distill
+uv run ragforge model sft --base Qwen/Qwen2.5-0.5B-Instruct --out runs/sft-qwen --epochs 2 # ~8 min
 
 # 4. Compress and serve
 uv run ragforge model quantize --adapter runs/sft --data data/docs     # fp32 vs int8: size, latency, perplexity
@@ -116,41 +122,59 @@ vllm serve runs/merged --served-model-name ragforge                    # on a GP
 uv run ragforge ask "..." --backend served --base-url http://localhost:8000/v1
 
 # 5. Benchmark everything on the golden set
-uv run ragforge bench --adapter runs/sft --dpo-adapter runs/dpo \
-    --backends offline,local,local-sft,local-dpo,local-large,cascade --dump docs/answers.json
+uv run ragforge bench --adapter runs/sft --dpo-adapter runs/dpo --distill-adapter runs/distill \
+    --qwen-adapter runs/sft-qwen --dump docs/answers.json \
+    --backends offline,local,local-sft,local-dpo,local-distill,local-qwen,local-qwen-sft,local-large,cascade
 ```
 
 No GPU? [`notebooks/train_on_colab.ipynb`](notebooks/train_on_colab.ipynb) runs the whole pipeline on a free Colab T4.
 
 ## Results
 
-### Every model on the same test (17 held-out questions, 8 GB MacBook, all free)
+### Every model on the same test (105 held-out questions, 8 GB MacBook, all free)
 
-| answer model | answer accuracy | citation precision | refusal accuracy | p50 latency |
+| answer model | answer accuracy (95% range) | refusal acc. | citation precision | p50 latency |
 |---|---|---|---|---|
-| extractive baseline (no model) | 0.76 | 1.00 | 0.76 | 0 ms |
-| SmolLM2-135M-Instruct (base) | 0.06 | n/a (never cites) | 0.82 | 213 ms |
-| **135M + LoRA SFT (this repo)** | **0.65** | **1.00** | 0.82 | 319 ms |
-| 135M + SFT + DPO | 0.47 | 1.00 | 0.82 | 449 ms |
-| 135M distilled from 360M (no SFT) | 0.06 | n/a | 0.82 | 982 ms |
-| Qwen2.5-1.5B-Instruct (11× bigger, not fine-tuned) | 0.35 | 0.50 | 0.82 | 1314 ms |
-| **cascade: 135M SFT+DPO → Qwen 1.5B** | **0.65** | 0.83 | 0.82 | 958 ms (47% escalated) |
+| extractive baseline (no model) | 0.77 ± 0.09 | 0.80 | 0.96 | 0 ms |
+| SmolLM2-135M (base) | 0.02 ± 0.05 | 0.81 | n/a (never cites) | 281 ms |
+| 135M + LoRA SFT | 0.69 ± 0.09 | 0.74 | 0.90 | 262 ms |
+| 135M + SFT + DPO | 0.75 ± 0.09 | 0.82 | 0.92 | 286 ms |
+| 135M + SFT + distilled from 360M SFT | 0.70 ± 0.09 | 0.75 | 0.91 | 266 ms |
+| Qwen2.5-0.5B (base) | 0.12 ± 0.08 | 0.81 | 0.48 | 383 ms |
+| **Qwen2.5-0.5B + LoRA SFT** | **0.89 ± 0.07** | **0.96** | 0.91 | 635 ms |
+| Qwen2.5-1.5B (base, 3× bigger again) | 0.22 ± 0.09 | 0.81 | 0.43 | 1272 ms |
+| cascade: 135M SFT+DPO → Qwen 1.5B | 0.75 ± 0.09 | 0.82 | 0.92 | 291 ms (2% escalated) |
 
-What this shows, including what didn't work:
+Paired comparisons on the same questions (exact McNemar test, `bench.mcnemar_p`):
 
-- **Fine-tuning beats size.** The 135M model went from 6% to 65% with LoRA SFT on 43 examples (3.5% of weights
-  trained; loss 1.99 → 0.54). An off-the-shelf model 11× bigger scores 35% and cites the right file only half the time.
-- **DPO hit its training target but hurt the benchmark.** Preference accuracy went 50% → 100% on the training
-  pairs, yet answer accuracy fell from 65% to 47%. With ~40 pairs it over-fitted to *how* the pairs differ rather than
-  to being right. More and harder pairs, or a lower β, are the next experiment. This is why you benchmark after every stage.
-- **Distillation needs a teacher that knows the task.** The 360M teacher was never fine-tuned on this format, so
-  the student learned nothing usable (6%). The fix is to distill from the SFT'd model, not the raw one.
-- **The cascade matches the best small model while sending only half the traffic to the big one.** That's the cost
-  lever: in production the expensive model only sees the questions the cheap one is unsure about.
-- **Refusals didn't move** for any model, because the relevance guard handles most unanswerable questions before a
-  model is called. The remaining misses are questions that *look* answerable.
+| comparison | fixed | broke | p | verdict |
+|---|---|---|---|---|
+| 0.5B + SFT vs 135M + SFT | 23 | 2 | < 0.001 | clearly better |
+| 0.5B + SFT vs no-model baseline | 18 | 6 | 0.02 | the first model to beat the baseline |
+| 135M SFT + DPO vs 135M SFT | 20 | 13 | 0.30 | better on average, not yet distinguishable from noise |
+| 135M SFT + distill vs 135M SFT | 4 | 3 | 1.00 | no effect |
 
-Reproduce: `uv run ragforge bench --adapter runs/sft-smollm2-135m --dpo-adapter runs/dpo-smollm2-135m --backends offline,local,local-sft,local-dpo,local-distill,local-large,cascade`
+What this shows:
+
+- **Fine-tuning matters more than size.** Untuned, the 1.5B model gets 22%; the fine-tuned 0.5B gets 89% and
+  the fine-tuned 135M 69%. Base models know language but not this task's contract (JSON, cite the passage,
+  refuse when the evidence is missing).
+- **A bigger *fine-tuned* student is the biggest lever.** Same 130 training questions, same recipe, 0.5B instead of
+  135M: +20 points and refusal accuracy from 0.74 to 0.96. It trains in 8 minutes on the laptop.
+- **DPO, round two.** In v0.3 (40 prompts, β 0.1, pure DPO loss) it hit 100% on its training pairs but *cut* test
+  accuracy from 65% to 47% by drifting off the JSON format. Fixed with 3× more prompts, broken-JSON rejects, β 0.3
+  and an SFT term in the loss: now +6.6 points and refusals up from 0.74 to 0.82. With 33 disagreeing questions
+  that is still within noise, which the paired test makes explicit.
+- **Distillation from a fine-tuned teacher didn't add anything** on top of the student's own SFT. The 360M teacher
+  isn't much better at this task than the 135M student after SFT, so there is little to transfer; distilling
+  from the 0.5B model needs a shared tokenizer (a Qwen student) or sequence-level distillation.
+- **The cascade barely escalates (2%).** The small model is confidently wrong: it says `high` and cites something
+  on the questions it misses, so the confidence/citation trigger doesn't fire. A calibrated signal (token
+  log-probs, or a small verifier) is the fix; until then, routing everything to the fine-tuned 0.5B is better.
+- **The ± ranges matter.** With the old 17-question set every range was about ±0.22, wide enough to swallow
+  most of these differences.
+
+Reproduce: `uv run ragforge bench --adapter runs/sft-smollm2-135m --dpo-adapter runs/dpo-smollm2-135m --backends offline,local,local-sft,local-dpo,local-distill,local-qwen,local-qwen-sft,local-large,cascade`
 
 ### Quantization (SmolLM2-135M, CPU)
 
@@ -172,11 +196,37 @@ checkpoint (early stopping).
 
 ### Retrieval (offline, gated in CI)
 
-| metric | hybrid | + overlap rerank |
-|---|---|---|
-| hit_rate@5 | 1.00 | 1.00 |
-| MRR | 1.00 | 1.00 |
-| citation_precision | 1.00 | - |
+On 105 questions over 78 chunks (hashing embedder, no model): hit rate@5 **0.99**, MRR **0.94**, citation
+precision **0.96**. The bigger set exposed a real weakness the old one hid: *"Can I get my money back on a
+yearly plan?"* shares no keyword with "refund" and lands on a retention chart ("look **back** 12 months"). Even a
+sentence-transformer embedder misses it. Query rewriting (multi-query + HyDE) fixes it; there is now a
+regression test for exactly this case.
+
+### Serving under load (8 GB MacBook)
+
+```bash
+RAGFORGE_OFFLINE=1 RAGFORGE_CACHE=0 uv run ragforge serve &
+uv run ragforge loadtest --concurrency 16 --requests 1000
+```
+
+| setup | throughput | p50 | p95 | p99 | errors |
+|---|---|---|---|---|---|
+| retrieval + guard, no cache | 857 req/s | 8 ms | 40 ms | 150 ms | 0 / 1000 |
+| with semantic cache (67% hits) | 711 req/s | 8 ms | 34 ms | 527 ms | 0 / 1000 |
+
+The retrieval layer is not the bottleneck: a fine-tuned 135M model adds ~300 ms per answer, so production
+throughput is set by the model server (batching in vLLM), not by the API. The cache run shows why p99 matters:
+the first request for each question pays the full price, which an average would hide.
+
+### Monitoring
+
+`GET /metrics` exposes request counts by outcome and model, a latency histogram, the best retrieval score per
+question, feedback counts, and rolling drift rates over the last 200 answers. Nothing in production has labels,
+so drift is read from signals the system already produces: if the refusal rate climbs far above the ~20%
+unanswerable share of the eval set, or the median retrieval score falls, the questions or the documents changed.
+`docker compose -f docker-compose.monitoring.yml up` starts the API with Prometheus (alert rules in
+`monitoring/alerts.yml`) and a preloaded Grafana dashboard. User 👎 feedback goes to `feedback/feedback.jsonl`, and
+`ragforge feedback promote` turns it into candidate eval cases to label.
 
 ## Project layout
 
@@ -186,16 +236,18 @@ src/ragforge/
   pipeline.py llm.py router.py                                        generation + backends + cascade
   evals.py bench.py                                                   quality measurement
   api.py cli.py ui.py                                                 serving
+  monitoring.py loadtest.py                                           metrics, drift, feedback, load tests
   models/
     gpt.py lora.py quantize.py                                        from scratch, in plain PyTorch
     data.py sft.py dpo.py distill.py merge.py                         Hugging Face / TRL pipeline
-data/docs/            the "Lumen Analytics" knowledge base
+data/docs/            the "Lumen Analytics" knowledge base (15 documents)
 data/train/           seed QA, built SFT and preference sets
-evals/golden.jsonl    17 eval cases (3 unanswerable), never used for training
+evals/golden.jsonl    105 eval cases (21 unanswerable), never used for training
+monitoring/           Prometheus config, alert rules, Grafana dashboard
 notebooks/            Colab GPU notebook
 ```
 
-## Design decisions (interview talking points)
+## Design decisions
 
 - **Never train on the eval set.** Training questions are hand-written separately, and `drop_leaks` removes
   near-duplicates of eval questions (Jaccard ≥ 0.6). Without that, fine-tuning numbers are meaningless.
@@ -211,7 +263,7 @@ notebooks/            Colab GPU notebook
 ## Tests
 
 ```bash
-uv run pytest -q          # 31 fast tests: retrieval, GPT, LoRA merge, quantization, data, router, cache, PDF
+uv run pytest -q          # 36 fast tests: retrieval, GPT, LoRA merge, quantization, data, router, cache, PDF, monitoring
 uv run pytest -m slow     # downloads SmolLM2 and runs a real LoRA SFT step + local inference
 ```
 

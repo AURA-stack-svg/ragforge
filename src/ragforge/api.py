@@ -6,18 +6,29 @@ import os
 from functools import lru_cache
 
 from fastapi import FastAPI, HTTPException
+from fastapi import Response as HTTPResponse
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
+from . import monitoring
 from .llm import ClaudeLLM, FakeLLM, RefusalError
 from .pipeline import RAGPipeline, Response
 from .retrieval import Index, get_embedder
 
-app = FastAPI(title="RAGForge", version="0.1.0")
+app = FastAPI(title="RAGForge", version="0.4.0")
 
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
     k: int = Field(default=5, ge=1, le=20)
+
+
+class FeedbackRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=2000)
+    answer: str = Field(max_length=10000)
+    helpful: bool
+    sources: list[str] = []
+    note: str = Field(default="", max_length=2000)
 
 
 def _make_llm():
@@ -73,6 +84,22 @@ def health() -> dict:
 def ask(req: AskRequest) -> Response:
     p = get_pipeline()
     try:
-        return p.ask(req.question, k=req.k)
+        with monitoring.Timer() as t:
+            r = p.ask(req.question, k=req.k)
     except RefusalError as e:
         raise HTTPException(status_code=422, detail=f"model declined: {e}") from e
+    monitoring.observe(r, t.seconds)
+    return r
+
+
+@app.post("/feedback")
+def feedback(req: FeedbackRequest) -> dict:
+    """Thumbs up/down from users. Unhelpful answers become candidate eval cases (`ragforge feedback`)."""
+    store = monitoring.FeedbackStore(os.environ.get("RAGFORGE_FEEDBACK", "feedback/feedback.jsonl"))
+    return store.add(req.question, req.answer, req.helpful, req.sources, req.note)
+
+
+@app.get("/metrics")
+def metrics() -> HTTPResponse:
+    """Prometheus scrape endpoint: traffic, latency, retrieval scores, drift rates, feedback."""
+    return HTTPResponse(generate_latest(monitoring.REGISTRY), media_type=CONTENT_TYPE_LATEST)

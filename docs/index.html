@@ -41,7 +41,7 @@ footer{color:var(--muted);font-size:14px;margin-top:60px;border-top:1px solid va
   <h1>RAGForge</h1>
   <p class="lede">A question-answering system over company documents that cites its sources, plus the full pipeline to <b>build,
   fine-tune, align, compress and serve your own small model</b> for it, then measure whether it beats the big ones. Everything runs free on a laptop.</p>
-  <div class="pills" id="pills"><span class="pill">Fine-tuning: answer accuracy <b id="p-acc">6% → …</b></span><span class="pill">Fine-tuned 135M vs an 11× bigger model <b>65% vs 35%</b></span><span class="pill">int8 weights <b>2.4× smaller</b>, &lt;1% quality loss</span><span class="pill">Cost <b>$0</b></span></div>
+  <div class="pills" id="pills"><span class="pill">Fine-tuning Qwen 0.5B: answer accuracy <b id="p-acc">12% → 89%</b></span><span class="pill">Fine-tuned 0.5B vs untuned 1.5B <b>89% vs 22%</b></span><span class="pill">105 test questions, <b>± ranges</b> on every score</span><span class="pill">int8 weights <b>2.4× smaller</b>, &lt;1% quality loss</span><span class="pill">Cost <b>$0</b></span></div>
   <a class="btn" href="https://github.com/AURA-stack-svg/ragforge">View the code</a>
   <a class="btn ghost" href="#compare">Compare the models</a>
   <a class="btn ghost" href="#search">Try the search</a>
@@ -55,7 +55,7 @@ footer{color:var(--muted);font-size:14px;margin-top:60px;border-top:1px solid va
 </div>
 
 <h2 id="compare">Before and after fine-tuning</h2>
-<p class="sub">Real answers from each model to the 17 held-out test questions (never used for training). Pick a question to see how the
+<p class="sub">Real answers from each model to the 105 held-out test questions (never used for training). Pick a question to see how the
 tiny 135M model changes as it is fine-tuned, compared with a bigger free model and the cascade router.</p>
 <div class="card">
   <select id="q"></select>
@@ -65,7 +65,7 @@ tiny 135M model changes as it is fine-tuned, compared with a bigger free model a
 <h2>Results</h2>
 <p class="sub">Measured on an 8 GB MacBook. Hover a bar or a line for exact values; every chart has a table view below it.</p>
 <div class="card">
-  <div class="chart" id="bench-chart"><div class="title">Answer accuracy on the test set</div></div>
+  <div class="chart" id="bench-chart"><div class="title">Answer accuracy on the test set <span style="font-weight:400;color:var(--muted)">(whiskers: 95% range)</span></div></div>
   <details><summary>Table view: all metrics</summary><table id="bench-table"></table></details>
   <p class="sub" style="margin-top:12px;font-size:14px" id="bench-note"></p>
 </div>
@@ -118,10 +118,10 @@ const STEPS={
   ["Answer + cite","llm.py · pipeline.py","The model must return JSON: answer, citations, confidence, answerable. Citations are checked against the documents actually shown.",["Structured outputs","Citation validation"]],
   ["Cascade","router.py","The small fine-tuned model answers first. If its answer has no citation, fails to parse, or is low-confidence, a bigger model takes over.",["LLM routing","Cost control"]]],
  model:[["GPT from scratch","models/gpt.py","A ~0.8M-parameter transformer written in plain PyTorch: attention with a causal mask, training loop, sampling. Shows what every later step is doing under the hood.",["Transformer internals"]],
-  ["Data","models/data.py","43 hand-written Q&A pairs, separate from the test set, plus optional synthetic ones. A leakage filter removes anything too close to a test question. 25% of examples teach refusing when evidence is missing.",["Data engineering","Leakage control"]],
+  ["Data","models/data.py","138 hand-written Q&A pairs over 15 documents, separate from the 105 test questions, plus optional synthetic ones. A leakage filter removes anything too close to a test question. 25% of examples teach refusing when evidence is missing.",["Data engineering","Leakage control"]],
   ["LoRA SFT","models/sft.py · models/lora.py","Freezes the base model and trains small low-rank matrices (3.5% of the weights). Teaches the output format and citing. LoRA is also written from scratch.",["PEFT","QLoRA"]],
   ["DPO","models/dpo.py","Shows the model pairs: a good answer vs. one that drops citations, cites the wrong file, or hallucinates. It learns to prefer the good one, with no reward model needed.",["Alignment"]],
-  ["Distill","models/distill.py","A 360M teacher grades the 135M student's own attempts token by token (on-policy distillation), passing on what the bigger model knows.",["Knowledge distillation"]],
+  ["Distill","models/distill.py","A fine-tuned 360M teacher grades the fine-tuned 135M student's own attempts token by token (on-policy distillation). Measured result: no gain here, because after fine-tuning the teacher isn't much better at the task than the student.",["Knowledge distillation"]],
   ["Quantize","models/quantize.py","Stores weights as int8 instead of 32-bit floats: 2.4× smaller with under 1% quality loss. Written from scratch and compared with PyTorch's built-in version.",["Inference optimization"]],
   ["Serve","models/merge.py","Merges the adapter into the model and exports it for vLLM, Ollama or llama.cpp (GGUF). Any OpenAI-compatible server then plugs back into the app.",["vLLM","Ollama","GGUF"]],
   ["Benchmark","bench.py","Every model on the same held-out questions: accuracy, refusals, citation precision, latency and cost.",["Evals"]]]};
@@ -146,22 +146,22 @@ function lineChart(id,pts,{y0=0,y1,fmt=v=>v.toFixed(2),xl="epoch"}={}){const hos
  svg.onmouseleave=()=>{tip.style.display=xl_.style.display=dot.style.display="none"}}
 function barChart(id,rows){const host=document.getElementById(id),W=640,rowH=34,L=250,R=60,H=rows.length*rowH+24;let g="";
  for(let k=0;k<=4;k++){const x=L+(W-L-R)*k/4;g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-20}" stroke="var(--grid)"/><text x="${x}" y="${H-4}" text-anchor="middle">${k*25}%</text>`}
- rows.forEach((r,i)=>{const y=i*rowH+6,w=Math.max(2,(W-L-R)*r.v);g+=`<g class="bar" data-i="${i}"><rect x="0" y="${y-4}" width="${W}" height="${rowH}" fill="transparent"/><text x="${L-10}" y="${y+17}" text-anchor="end" style="fill:var(--fg);font-size:13px">${esc(r.label)}</text><path d="M${L},${y+4} h${w-4} a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-${w-4} z" fill="var(--accent)" opacity="${r.dim?0.45:1}"/><text x="${L+w+6}" y="${y+17}" style="fill:var(--fg);font-weight:600">${Math.round(r.v*100)}%</text></g>`});
+ rows.forEach((r,i)=>{const y=i*rowH+6,w=Math.max(2,(W-L-R)*r.v);g+=`<g class="bar" data-i="${i}"><rect x="0" y="${y-4}" width="${W}" height="${rowH}" fill="transparent"/><text x="${L-10}" y="${y+17}" text-anchor="end" style="fill:var(--fg);font-size:13px">${esc(r.label)}</text><path d="M${L},${y+4} h${w-4} a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-${w-4} z" fill="var(--accent)" opacity="${r.dim?0.45:1}"/>${r.ci?`<line x1="${L+(W-L-R)*Math.max(0,r.v-r.ci)}" x2="${L+(W-L-R)*Math.min(1,r.v+r.ci)}" y1="${y+13}" y2="${y+13}" stroke="var(--fg)" stroke-width="1.5" opacity=".55"/><line x1="${L+(W-L-R)*Math.max(0,r.v-r.ci)}" x2="${L+(W-L-R)*Math.max(0,r.v-r.ci)}" y1="${y+9}" y2="${y+17}" stroke="var(--fg)" stroke-width="1.5" opacity=".55"/><line x1="${L+(W-L-R)*Math.min(1,r.v+r.ci)}" x2="${L+(W-L-R)*Math.min(1,r.v+r.ci)}" y1="${y+9}" y2="${y+17}" stroke="var(--fg)" stroke-width="1.5" opacity=".55"/>`:""}<text x="${L+(W-L-R)*Math.min(1,r.v+(r.ci||0))+8}" y="${y+17}" style="fill:var(--fg);font-weight:600">${Math.round(r.v*100)}%</text></g>`});
  host.insertAdjacentHTML("beforeend",`<svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="tip"></div>`);const tip=host.querySelector(".tip"),svg=host.querySelector("svg");
  host.querySelectorAll(".bar").forEach(b=>{b.onmousemove=e=>{const r=rows[+b.dataset.i],box=svg.getBoundingClientRect();tip.style.display="block";tip.innerHTML=r.tip;tip.style.left=(e.clientX-box.left+12)+"px";tip.style.top=(e.clientY-box.top-10)+"px"};b.onmouseleave=()=>tip.style.display="none"})}
 
-const LABEL={"extractive-baseline":"No model (copy the top passage)","SmolLM2-135M-Instruct":"SmolLM2-135M, base","SmolLM2-135M-Instruct+sft-smollm2-135m":"135M + LoRA SFT","SmolLM2-135M-Instruct+sft-smollm2-135m+dpo-smollm2-135m":"135M + SFT + DPO","SmolLM2-135M-Instruct+distill-360m-to-135m":"135M distilled from 360M","Qwen2.5-1.5B-Instruct":"Qwen2.5-1.5B (11× bigger)"};
+const LABEL={"extractive-baseline":"No model (copy the top passage)","SmolLM2-135M-Instruct":"SmolLM2-135M, base","SmolLM2-135M-Instruct+sft-smollm2-135m":"135M + LoRA SFT","SmolLM2-135M-Instruct+sft-smollm2-135m+dpo-smollm2-135m":"135M + SFT + DPO","SmolLM2-135M-Instruct+distill-360m-to-135m":"135M distilled from 360M","SmolLM2-135M-Instruct+sft-smollm2-135m+distill-360m-to-135m":"135M SFT + distilled from 360M SFT","Qwen2.5-0.5B-Instruct":"Qwen2.5-0.5B, base","Qwen2.5-0.5B-Instruct+sft-qwen2.5-0.5b":"Qwen2.5-0.5B + LoRA SFT","Qwen2.5-1.5B-Instruct":"Qwen2.5-1.5B, base"};
 const nice=n=>LABEL[n]||(n.startsWith("cascade")?"Cascade: 135M SFT+DPO → Qwen 1.5B":n);
 fetch("sft_curve.json").then(r=>r.json()).then(d=>{lineChart("c-sft",d.map(p=>[p[0],p[1]]),{y1:2.2});lineChart("c-acc",d.map(p=>[p[0],p[2]]),{y0:0.5,y1:1,fmt:v=>Math.round(v*100)+"%"})});
 fetch("dpo_curve.json").then(r=>r.json()).then(d=>lineChart("c-dpo",d.map(p=>[p[0],p[2]]),{y0:0,y1:1,fmt:v=>Math.round(v*100)+"%"}));
 fetch("answers.json").then(r=>r.json()).then(({metrics,answers})=>{
- const rows=metrics.map(m=>({label:nice(m.backend),v:m.answer_accuracy,dim:m.backend==="extractive-baseline",tip:`<b>${esc(nice(m.backend))}</b><br>answer accuracy ${Math.round(m.answer_accuracy*100)}% · refusals ${Math.round((m.refusal_accuracy??0)*100)}%<br>p50 latency ${m.p50_ms} ms${m.escalation_rate!=null?` · escalated ${Math.round(m.escalation_rate*100)}%`:""}`}));
+ const rows=metrics.map(m=>({label:nice(m.backend),v:m.answer_accuracy,ci:parseFloat((m.accuracy_95ci||"").replace("±",""))||0,dim:m.backend==="extractive-baseline",tip:`<b>${esc(nice(m.backend))}</b><br>answer accuracy ${Math.round(m.answer_accuracy*100)}%${m.accuracy_95ci?` (${m.accuracy_95ci.replace("±","± ").replace(/0\.(\d\d)\d*/,(a,b)=>+b+" pts")}, 95% range)`:""} · refusals ${Math.round((m.refusal_accuracy??0)*100)}%<br>p50 latency ${m.p50_ms} ms${m.escalation_rate!=null?` · escalated ${Math.round(m.escalation_rate*100)}%`:""}`}));
  barChart("bench-chart",rows);
- const cols=["backend","answer_accuracy","refusal_accuracy","citation_precision","p50_ms","usd_per_1k","escalation_rate"];
+ const cols=["backend","answer_accuracy","accuracy_95ci","refusal_accuracy","citation_precision","p50_ms","usd_per_1k","escalation_rate"];
  document.getElementById("bench-table").innerHTML=`<tr>${cols.map(c=>`<th>${c.replace(/_/g," ")}</th>`).join("")}</tr>`+metrics.map(m=>`<tr>${cols.map(c=>`<td class="${c==="backend"?"":"n"}">${c==="backend"?esc(nice(m[c])):esc(m[c]??"–")}</td>`).join("")}</tr>`).join("");
- const base=metrics.find(m=>m.backend==="SmolLM2-135M-Instruct"),sft=metrics.find(m=>m.backend.endsWith("sft-smollm2-135m"));
+ const base=metrics.find(m=>m.backend==="Qwen2.5-0.5B-Instruct"),sft=metrics.find(m=>m.backend.endsWith("sft-qwen2.5-0.5b"));
  if(base&&sft)document.getElementById("p-acc").textContent=`${Math.round(base.answer_accuracy*100)}% → ${Math.round(sft.answer_accuracy*100)}%`;
- document.getElementById("bench-note").innerHTML="<b>What it shows.</b> Fine-tuning beats size: the 135M model jumps from 6% to 65% and beats an untuned model 11× bigger. <b>Honest misses:</b> DPO reached 100% on its training pairs but lowered test accuracy to 47% (over-fitted on ~40 pairs), and distilling from a teacher that was never fine-tuned taught the student nothing. The cascade matches the best small model while sending only 47% of questions to the big one. Answer accuracy counts an answerable question only if the model answered and cited the right document, and an unanswerable one only if it refused.";
+ document.getElementById("bench-note").innerHTML="<b>What it shows.</b> Fine-tuning matters more than size: untuned, the 1.5B model scores 22%; fine-tuned, the 0.5B model scores 89% and is the only one clearly better than the no-model baseline. DPO, fixed after it hurt accuracy in the first round, now adds 6.6 points, but on 105 questions that is still within noise. Distilling the fine-tuned 360M into the fine-tuned 135M changed nothing. The cascade escalated only 2% of questions: the small model is confidently wrong, so its confidence is not a usable routing signal. Answer accuracy counts an answerable question only if the model answered and cited the right document, and an unanswerable one only if it refused.";
  const names=Object.keys(answers),qsel=document.getElementById("q");answers[names[0]].forEach((r,i)=>qsel.insertAdjacentHTML("beforeend",`<option value="${i}">${esc(r.question)}${r.expected_answerable?"":"  (not in the docs)"}</option>`));
  const show=()=>{const i=+qsel.value;document.getElementById("answers").innerHTML=names.map(n=>{const r=answers[n][i],ok=r.expected_answerable?(r.predicted_answerable&&r.cited&&r.cited.length):!r.predicted_answerable;
    return `<div class="ans"><div class="who"><span>${esc(nice(n))}</span><span class="badge ${ok?"ok":"bad"}">${ok?"✓ correct behaviour":"✗ wrong"}</span></div>${esc(r.answer).slice(0,420)}${r.cited&&r.cited.length?`<div class="file" style="margin-top:6px">cited: ${r.cited.map(esc).join(", ")}</div>`:""}</div>`}).join("")};

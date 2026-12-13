@@ -26,6 +26,7 @@ def bench(
     judge=None,
     k: int = 4,
     dump: dict | None = None,
+    on_row=None,
 ) -> list[dict]:
     """backends maps a label to an LLM or a zero-arg factory. Factories are loaded one at a time and
     released afterwards, so several local models can be compared on an 8 GB laptop."""
@@ -56,6 +57,7 @@ def bench(
             "backend": name,
             **{k2: m[k2] for k2 in ("refusal_accuracy", "citation_precision", "faithfulness")},
             "answer_accuracy": answer_accuracy(result["rows"]),
+            "accuracy_95ci": "±{:.2f}".format(wilson_halfwidth(answer_accuracy(result["rows"]), len(cases))),
             "p50_ms": round(statistics.median(latencies)),
             "usd_per_1k": round(cost, 3),
         }
@@ -70,6 +72,8 @@ def bench(
                 }
                 for r in result["rows"]
             ]
+        if on_row:
+            on_row(rows)
         del llm, pipe
         gc.collect()
     return rows
@@ -84,6 +88,35 @@ def answer_accuracy(rows: list[dict]) -> float:
         else:
             ok.append(not r["predicted_answerable"])
     return round(sum(ok) / len(ok), 3) if ok else 0.0
+
+
+def wilson_halfwidth(p: float, n: int, z: float = 1.96) -> float:
+    """Half-width of the 95% Wilson score interval for a proportion.
+
+    With 17 questions a score of 0.65 is really "somewhere between ~0.41 and ~0.83"; with 105 it
+    narrows to about ±0.09. Two backends whose intervals overlap heavily are not clearly different.
+    """
+    if n == 0:
+        return 0.0
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / denom
+    return round(max(centre + half - p, p - (centre - half)), 3)
+
+
+def mcnemar_p(a_correct: list[bool], b_correct: list[bool]) -> tuple[int, int, float]:
+    """Paired test for two models on the same questions (exact McNemar).
+
+    Only questions where the two disagree carry information. Returns (b_wins, a_wins, p_value); a small p
+    means the difference is unlikely to be luck. With ~100 questions, a 5-point gap is usually not enough.
+    """
+    import math
+
+    b_wins = sum(1 for x, y in zip(a_correct, b_correct, strict=True) if y and not x)
+    a_wins = sum(1 for x, y in zip(a_correct, b_correct, strict=True) if x and not y)
+    n, k = a_wins + b_wins, min(a_wins, b_wins)
+    p = min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2**n) if n else 1.0
+    return b_wins, a_wins, round(p, 4)
 
 
 def to_markdown(rows: list[dict]) -> str:

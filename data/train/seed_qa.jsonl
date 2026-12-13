@@ -41,3 +41,98 @@
 {"question": "What is Lumen's office address?", "answer": "", "source": ""}
 {"question": "Does Lumen offer a free trial?", "answer": "", "source": ""}
 {"question": "How many employees does Lumen have?", "answer": "", "source": ""}
+{"question": "Which warehouses can Lumen sync events to?", "answer": "Lumen syncs raw events to Snowflake, BigQuery, Amazon Redshift and Databricks.", "source": "integrations.md"}
+{"question": "How many destinations can a Starter workspace connect?", "answer": "Starter workspaces can connect one destination.", "source": "integrations.md"}
+{"question": "How often do Growth destinations sync?", "answer": "Growth destinations sync every hour.", "source": "integrations.md"}
+{"question": "What happens when a warehouse sync fails?", "answer": "It is retried three times, and admins get an email if all retries fail.", "source": "integrations.md"}
+{"question": "Do I need the Lumen tracker if I already use Segment?", "answer": "No. Lumen can be added as a Segment destination, so the tracker is not needed.", "source": "integrations.md"}
+{"question": "Who has to approve the Slack integration?", "answer": "A Slack workspace admin has to approve it.", "source": "integrations.md"}
+{"question": "Which plan includes the Salesforce integration?", "answer": "The Salesforce integration is only available on Enterprise.", "source": "integrations.md"}
+{"question": "Where do I set up a data warehouse destination?", "answer": "In Settings > Destinations, with a service account that can write to one schema.", "source": "integrations.md"}
+{"question": "How often does the browser tracker send events?", "answer": "Every 5 seconds or as soon as 20 events are queued, whichever comes first.", "source": "sdks.md"}
+{"question": "What is the name of the tracker's cookie?", "answer": "The anonymous ID is stored in a first-party cookie named lmn_aid.", "source": "sdks.md"}
+{"question": "When should I call identify?", "answer": "Call identify with your own user ID after the user logs in.", "source": "sdks.md"}
+{"question": "What should I call when a user logs out?", "answer": "Call reset so the next person on the device gets a new anonymous ID.", "source": "sdks.md"}
+{"question": "How do I install the Python SDK?", "answer": "Run pip install lumen-analytics.", "source": "sdks.md"}
+{"question": "Does the Python SDK block web requests?", "answer": "No. It sends events from a background thread.", "source": "sdks.md"}
+{"question": "How many events can the Node SDK queue offline?", "answer": "Up to 1,000 events are queued in memory.", "source": "sdks.md"}
+{"question": "What is the Go module path for the Lumen SDK?", "answer": "github.com/lumen-analytics/lumen-go.", "source": "sdks.md"}
+{"question": "Is the Go client safe to share between goroutines?", "answer": "Yes. It is safe to use from many goroutines at once.", "source": "sdks.md"}
+{"question": "How long can an event name be?", "answer": "Event names can be up to 64 characters long.", "source": "events.md"}
+{"question": "Are event names case sensitive?", "answer": "Yes. Signup and signup are two different events.", "source": "events.md"}
+{"question": "How big can a single property value be?", "answer": "A property value can be at most 8 KB.", "source": "events.md"}
+{"question": "Which property names are reserved?", "answer": "Names starting with a dollar sign are reserved for properties Lumen sets automatically.", "source": "events.md"}
+{"question": "What timestamp format does Lumen expect?", "answer": "ISO 8601 strings in UTC.", "source": "events.md"}
+{"question": "Can I send events with a timestamp in the future?", "answer": "Only up to one hour in the future; later timestamps are rejected with LMN-422.", "source": "events.md"}
+{"question": "Why should I send an event_id?", "answer": "It lets Lumen drop duplicates received within 24 hours, which makes retries safe.", "source": "events.md"}
+{"question": "How many properties can a user profile hold?", "answer": "A profile can hold up to 1,000 properties.", "source": "events.md"}
+{"question": "What chart types does Lumen have?", "answer": "Trends, funnels, retention and user paths.", "source": "dashboards.md"}
+{"question": "How many steps can a funnel have?", "answer": "A funnel can have up to 10 steps.", "source": "dashboards.md"}
+{"question": "How far back can a retention chart look?", "answer": "At most 12 months.", "source": "dashboards.md"}
+{"question": "Can a shared dashboard link be password protected?", "answer": "Yes. Read-only links can be protected with a password and revoked at any time.", "source": "dashboards.md"}
+{"question": "How can scheduled reports be delivered?", "answer": "By email or to a Slack channel, daily or weekly.", "source": "dashboards.md"}
+{"question": "How do I export more than 100,000 rows?", "answer": "Use a data warehouse destination; CSV exports are limited to 100,000 rows.", "source": "dashboards.md"}
+{"question": "What can a Viewer do?", "answer": "Viewers can look at dashboards but cannot create or edit charts.", "source": "accounts.md"}
+{"question": "What extra permissions do Admins have?", "answer": "Admins can manage users, destinations and API keys.", "source": "accounts.md"}
+{"question": "How many Owners can a workspace have?", "answer": "Exactly one.", "source": "accounts.md"}
+{"question": "Who can change the billing plan?", "answer": "Only the workspace Owner.", "source": "accounts.md"}
+{"question": "Which authenticator apps work with Lumen 2FA?", "answer": "Any authenticator app that supports TOTP codes.", "source": "accounts.md"}
+{"question": "Which identity providers support SCIM provisioning?", "answer": "Okta and Microsoft Entra ID, on the Enterprise plan.", "source": "accounts.md"}
+{"question": "How long is the audit log kept?", "answer": "Audit log entries are kept for one year.", "source": "accounts.md"}
+{"question": "Where do I sign the DPA?", "answer": "Online, from Settings > Legal.", "source": "privacy.md"}
+{"question": "Does the DPA include Standard Contractual Clauses?", "answer": "Yes. It includes the EU Standard Contractual Clauses.", "source": "privacy.md"}
+{"question": "Can I turn off IP address collection?", "answer": "Yes. Workspaces can turn off IP collection completely.", "source": "privacy.md"}
+{"question": "What is the downside of cookieless mode?", "answer": "It cannot link visits across days, so retention charts are less accurate.", "source": "privacy.md"}
+{"question": "Where is the sub-processor list published?", "answer": "On the trust portal.", "source": "privacy.md"}
+{"question": "How do I contact Lumen about privacy?", "answer": "Email the data protection officer at privacy@lumen.example.", "source": "privacy.md"}
+{"question": "Where can I see Lumen's system status?", "answer": "At status.lumen.example.", "source": "sla.md"}
+{"question": "What credit do I get if uptime falls below 99%?", "answer": "A credit of 25% of that month's fee.", "source": "sla.md"}
+{"question": "Do Growth customers get service credits?", "answer": "No. Starter and Growth plans do not include service credits.", "source": "sla.md"}
+{"question": "How fast is the first update for a Severity 2 incident?", "answer": "Within 2 hours.", "source": "sla.md"}
+{"question": "When is a post-incident review published?", "answer": "Within 5 business days of every Severity 1 incident.", "source": "sla.md"}
+{"question": "How much notice is given for planned maintenance?", "answer": "At least 72 hours, on the status page.", "source": "sla.md"}
+{"question": "How do Enterprise customers pay?", "answer": "They are invoiced and pay by bank transfer within 30 days.", "source": "billing.md"}
+{"question": "Can I switch my billing currency later?", "answer": "No. The currency is chosen at first subscription and cannot be changed.", "source": "billing.md"}
+{"question": "When is VAT not added for EU customers?", "answer": "When they enter a valid VAT ID.", "source": "billing.md"}
+{"question": "How many times is a failed card payment retried?", "answer": "Three times over 14 days.", "source": "billing.md"}
+{"question": "When does a downgrade take effect?", "answer": "At the start of the next billing period.", "source": "billing.md"}
+{"question": "Can the nonprofit discount be combined with annual billing?", "answer": "Yes. It can be combined with the annual billing discount.", "source": "billing.md"}
+{"question": "Where can I download invoices?", "answer": "As PDF from Settings > Billing.", "source": "billing.md"}
+{"question": "What does a threshold alert do?", "answer": "It fires when a metric goes above or below a fixed value.", "source": "alerts.md"}
+{"question": "What does high sensitivity mean for anomaly alerts?", "answer": "High sensitivity sends more alerts.", "source": "alerts.md"}
+{"question": "How often are alerts checked?", "answer": "Every hour.", "source": "alerts.md"}
+{"question": "How many active alerts can a Growth workspace have?", "answer": "50 active alerts.", "source": "alerts.md"}
+{"question": "Can alerts notify Slack on the Starter plan?", "answer": "Yes. Email and Slack notifications are available on every plan.", "source": "alerts.md"}
+{"question": "How do I see rejected events?", "answer": "Open Settings > Debugger, which shows the last 100 events including rejected ones.", "source": "troubleshooting.md"}
+{"question": "How can I get around ad blockers?", "answer": "On Growth and Enterprise, send events through your own subdomain with a CNAME record.", "source": "troubleshooting.md"}
+{"question": "What does error LMN-413 mean?", "answer": "The batch request was larger than 1 MB.", "source": "troubleshooting.md"}
+{"question": "Should I worry about error LMN-409 during retries?", "answer": "No. It means the event_id was already received and is safe to ignore during retries.", "source": "troubleshooting.md"}
+{"question": "Why does a user show the wrong city?", "answer": "Location comes from the IP address, so VPN or proxy traffic shows the VPN or proxy location.", "source": "troubleshooting.md"}
+{"question": "Which plan includes 13 months of retention?", "answer": "The Growth plan.", "source": "pricing.md"}
+{"question": "Does Starter include SAML single sign-on?", "answer": "No. Starter does not include single sign-on.", "source": "pricing.md"}
+{"question": "How are webhook signatures generated?", "answer": "With HMAC-SHA256, sent in the X-Lumen-Signature header.", "source": "api.md"}
+{"question": "What happens after an annual plan's first 60 days?", "answer": "After 60 days annual plans are non-refundable.", "source": "refunds.md"}
+{"question": "How often is the SOC 2 report renewed?", "answer": "Every year.", "source": "security.md"}
+{"question": "How often is production access reviewed?", "answer": "Quarterly.", "source": "security.md"}
+{"question": "Which customers get chat support?", "answer": "Growth customers get chat support with a response within four business hours.", "source": "onboarding.md"}
+{"question": "What package should a React app use for tracking?", "answer": "The npm package lumen-tracker.", "source": "onboarding.md"}
+{"question": "Does Lumen sell hardware?", "answer": "", "source": ""}
+{"question": "What is Lumen's stock ticker symbol?", "answer": "", "source": ""}
+{"question": "Who founded Lumen Analytics?", "answer": "", "source": ""}
+{"question": "Does Lumen have a Windows desktop app?", "answer": "", "source": ""}
+{"question": "What programming language is Lumen's backend written in?", "answer": "", "source": ""}
+{"question": "Is Lumen hiring engineers?", "answer": "", "source": ""}
+{"question": "What is the price of a Lumen T-shirt?", "answer": "", "source": ""}
+{"question": "Does Lumen sponsor any conferences?", "answer": "", "source": ""}
+{"question": "How many customers does Lumen have?", "answer": "", "source": ""}
+{"question": "What year was Lumen founded?", "answer": "", "source": ""}
+{"question": "Who are Lumen's investors?", "answer": "", "source": ""}
+{"question": "Does Lumen offer a Black Friday deal?", "answer": "", "source": ""}
+{"question": "What is the capital of France?", "answer": "", "source": ""}
+{"question": "Does Lumen have a podcast?", "answer": "", "source": ""}
+{"question": "What is Lumen's phone number?", "answer": "", "source": ""}
+{"question": "Which cloud region hosts Starter workspaces?", "answer": "", "source": ""}
+{"question": "Does Lumen support blockchain events?", "answer": "", "source": ""}
+{"question": "What is Lumen's revenue?", "answer": "", "source": ""}
+{"question": "Can I pay with cryptocurrency?", "answer": "", "source": ""}
+{"question": "Does Lumen have an affiliate program?", "answer": "", "source": ""}

@@ -15,8 +15,14 @@ import tarfile
 from pathlib import Path
 
 REPO = "AURA-stack-svg/ragforge"
-RELEASE = "v0.3.0"
-ADAPTERS = ["sft-smollm2-135m", "dpo-smollm2-135m", "distill-360m-to-135m"]
+RELEASE = "v0.4.0"
+ADAPTERS = [
+    "sft-smollm2-135m",
+    "dpo-smollm2-135m",
+    "sft-smollm2-360m",
+    "distill-360m-to-135m",
+    "sft-qwen2.5-0.5b",
+]
 KEEP = (
     "adapter_config.json",
     "adapter_model.safetensors",

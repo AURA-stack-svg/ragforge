@@ -12,3 +12,6 @@ runs/
 *.pt
 *.gguf
 dist/
+feedback/
+evals/candidates.jsonl
+reports/loadtest*.json

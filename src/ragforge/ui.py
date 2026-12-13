@@ -10,6 +10,7 @@ import os
 import streamlit as st
 
 from ragforge.llm import ClaudeLLM, FakeLLM, HFLocalLLM
+from ragforge.monitoring import FeedbackStore
 from ragforge.pipeline import RAGPipeline
 from ragforge.rerank import CrossEncoderReranker, OverlapReranker
 from ragforge.retrieval import Index, get_embedder
@@ -19,6 +20,10 @@ st.title("RAGForge")
 st.caption("Hybrid retrieval, cited answers, and your own fine-tuned model vs a frontier model.")
 
 MODELS = {
+    "Qwen2.5-0.5B + SFT (fine-tuned here, best: 89%)": (
+        "Qwen/Qwen2.5-0.5B-Instruct",
+        "runs/sft-qwen2.5-0.5b",
+    ),
     "135M + SFT + DPO (fine-tuned here, free)": (
         "HuggingFaceTB/SmolLM2-135M-Instruct",
         "runs/sft-smollm2-135m,runs/dpo-smollm2-135m",
@@ -35,7 +40,7 @@ with st.sidebar:
     rerank = st.selectbox("Reranker", ["none", "overlap", "cross-encoder"])
     k = st.slider("Documents in context (k)", 1, 8, 4)
     index_dir = st.text_input("Index dir", os.environ.get("RAGFORGE_INDEX", ".index"))
-    st.caption("Fine-tuned adapters are downloaded from the GitHub release on first use (~19 MB each).")
+    st.caption("Fine-tuned adapters are downloaded from the GitHub release on first use (19-35 MB each).")
     with st.expander("How it works"):
         st.markdown(
             "1. **Hybrid search** (BM25 + embeddings, fused with RRF) finds candidate passages.\n"
@@ -76,7 +81,11 @@ question = st.text_input("Ask about the Lumen Analytics docs", "Can I get a refu
 if st.button("Ask", type="primary") and question:
     pipe = RAGPipeline(load_index(index_dir), load_llm(backend), k=k, reranker=load_reranker(rerank))
     with st.spinner("Retrieving and answering..."):
-        r = pipe.ask(question)
+        st.session_state["last"] = pipe.ask(question)
+        st.session_state.pop("rated", None)
+
+r = st.session_state.get("last")
+if r:
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Answerable", "yes" if r.answerable else "no")
     c2.metric("Confidence", r.confidence)
@@ -90,3 +99,17 @@ if st.button("Ask", type="primary") and question:
     with st.expander("Retrieved context (what the model saw)"):
         for s in r.retrieved:
             st.markdown(f"**[{s.index}] {s.source} > {s.heading}** (score {s.score})\n\n> {s.snippet}...")
+
+    # Feedback: thumbs-down answers become candidate eval cases (`ragforge feedback promote`).
+    if st.session_state.get("rated"):
+        st.caption("Thanks, feedback saved.")
+    else:
+        st.caption("Was this answer helpful?")
+        up, down, _ = st.columns([1, 1, 8])
+        for col, label, helpful in ((up, "👍", True), (down, "👎", False)):
+            if col.button(label):
+                FeedbackStore(os.environ.get("RAGFORGE_FEEDBACK", "feedback/feedback.jsonl")).add(
+                    r.question, r.answer, helpful, [c.source for c in (r.citations or r.retrieved)]
+                )
+                st.session_state["rated"] = True
+                st.rerun()

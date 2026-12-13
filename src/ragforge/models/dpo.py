@@ -7,7 +7,13 @@ model (which is what RLHF with PPO needs). The loss pushes up the log-probabilit
 controlling how far the policy may drift from that reference.
 
 Our rejected answers target the exact failure modes the evals measure: missing
-citations, wrong citations, hallucinating instead of refusing, refusing instead of answering.
+citations, wrong citations, hallucinating instead of refusing, refusing instead of answering,
+and broken output (prose around the JSON, or JSON cut off mid-way).
+
+What went wrong in v0.3 and what changed: with ~40 prompts, beta=0.1 and pure DPO loss, the model
+learned the pairs (100% preference accuracy) but drifted off the JSON format and test accuracy fell
+from 65% to 47%. Now: 3x more prompts, broken-JSON rejects, a larger beta (stay closer to the SFT
+model), and an SFT term on the chosen answer mixed into the loss (as in RPO/MPO) to anchor the format.
 """
 
 from __future__ import annotations
@@ -20,7 +26,8 @@ def train_dpo(
     out_dir: str | Path,
     base: str,
     sft_adapter: str | None = None,
-    beta: float = 0.1,
+    beta: float = 0.3,  # higher beta = smaller allowed drift from the SFT reference
+    sft_weight: float = 0.5,  # weight of the NLL-on-chosen term; 0 = pure DPO
     epochs: float = 1,
     lr: float = 5e-5,  # LoRA needs ~10x the full-fine-tuning DPO learning rate
     batch_size: int = 4,
@@ -44,6 +51,8 @@ def train_dpo(
     args = DPOConfig(
         output_dir=str(out_dir),
         beta=beta,
+        loss_type=["sigmoid", "sft"] if sft_weight else ["sigmoid"],
+        loss_weights=[1.0, sft_weight] if sft_weight else None,
         num_train_epochs=epochs,
         max_steps=max_steps,
         learning_rate=lr,

@@ -129,6 +129,9 @@ def cmd_model(a) -> dict | list:
             load_jsonl(a.data),
             a.out,
             student=a.base,
+            student_adapter=a.adapter,
+            teacher=a.teacher,
+            teacher_adapter=a.teacher_adapter,
             max_steps=a.max_steps if a.max_steps > 0 else 40,
             batch_size=a.batch_size if a.batch_size != 4 else 1,
         )
@@ -144,7 +147,38 @@ def cmd_model(a) -> dict | list:
     raise ValueError(a.task)
 
 
-def main(argv: list[str] | None = None) -> int:
+def bench_makers(a) -> dict:
+    """Backend name -> zero-arg factory. Factories let `bench` load one model at a time."""
+    from .llm import ClaudeLLM, FakeLLM, HFLocalLLM
+    from .router import CascadeLLM
+
+    def small():
+        return HFLocalLLM(a.base, adapter=",".join(x for x in (a.adapter, a.dpo_adapter) if x))
+
+    def strong():
+        return (
+            HFLocalLLM(a.large, max_new_tokens=200)
+            if a.fallback == "local-large"
+            else ClaudeLLM(model=a.model)
+        )
+
+    makers = {
+        "offline": lambda: FakeLLM(),
+        "local": lambda: HFLocalLLM(a.base),
+        "local-sft": lambda: HFLocalLLM(a.base, adapter=a.adapter),
+        "local-dpo": lambda: HFLocalLLM(a.base, adapter=f"{a.adapter},{a.dpo_adapter}"),
+        "local-distill": lambda: HFLocalLLM(a.base, adapter=f"{a.adapter},{a.distill_adapter}"),
+        "local-qwen": lambda: HFLocalLLM(a.qwen_base),
+        "local-qwen-sft": lambda: HFLocalLLM(a.qwen_base, adapter=a.qwen_adapter),
+        "local-sft-int8": lambda: HFLocalLLM(a.base, adapter=a.adapter, quantize_int8=True),
+        "local-large": lambda: HFLocalLLM(a.large, max_new_tokens=200),
+        "claude": lambda: ClaudeLLM(model=a.model),
+        "cascade": lambda: CascadeLLM(small(), strong()),
+    }
+    return makers
+
+
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ragforge")
     p.add_argument("--index", default=".index", help="index directory")
     p.add_argument("--embedder", default="hashing", help="'hashing' or 'st:<sentence-transformers model>'")
@@ -188,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
     model.add_argument("--max-steps", type=int, default=-1)
     model.add_argument("--steps", type=int, default=600, help="gpt-train steps")
     model.add_argument("--qlora", action="store_true")
+    model.add_argument("--teacher", default="HuggingFaceTB/SmolLM2-360M-Instruct", help="distill teacher")
+    model.add_argument("--teacher-adapter", default=None, help="LoRA adapter of a fine-tuned teacher")
 
     b = sub.add_parser("bench", help="compare backends on the eval set")
     b.add_argument("cases", nargs="?", default="evals/golden.jsonl")
@@ -195,8 +231,12 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--adapter", default=None, help="LoRA adapter for local-sft / cascade")
     b.add_argument("--dpo-adapter", default=None, help="DPO adapter trained on top of --adapter (local-dpo)")
     b.add_argument(
-        "--distill-adapter", default="runs/distill-360m-to-135m", help="student adapter (local-distill)"
+        "--distill-adapter", default="runs/distill-360m-to-135m", help="stacked on --adapter (local-distill)"
     )
+    b.add_argument(
+        "--qwen-base", default="Qwen/Qwen2.5-0.5B-Instruct", help="bigger base for local-qwen(-sft)"
+    )
+    b.add_argument("--qwen-adapter", default="runs/sft-qwen2.5-0.5b", help="LoRA adapter for local-qwen-sft")
     b.add_argument(
         "--large", default="Qwen/Qwen2.5-1.5B-Instruct", help="free local model for local-large/cascade"
     )
@@ -218,7 +258,60 @@ def main(argv: list[str] | None = None) -> int:
     srv.add_argument("--host", default="127.0.0.1")
     srv.add_argument("--port", type=int, default=8000)
 
+    lt = sub.add_parser("loadtest", help="concurrent load test against a running API")
+    lt.add_argument("--url", default="http://127.0.0.1:8000")
+    lt.add_argument("--concurrency", type=int, default=8)
+    lt.add_argument("--requests", type=int, default=200)
+    lt.add_argument("--cases", default="evals/golden.jsonl")
+    lt.add_argument("--out", default="reports/loadtest.json")
+
+    fb = sub.add_parser("feedback", help="user feedback: stats, or promote thumbs-down to eval candidates")
+    fb.add_argument("action", choices=["stats", "promote"])
+    fb.add_argument("--file", default="feedback/feedback.jsonl")
+    fb.add_argument("--cases", default="evals/golden.jsonl")
+    fb.add_argument("--out", default="evals/candidates.jsonl")
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = build_parser()
     a = p.parse_args(argv)
+
+    if a.cmd == "loadtest":
+        from pathlib import Path
+
+        from .loadtest import load_test
+
+        result = load_test(a.url, a.cases, a.concurrency, a.requests)
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(json.dumps(result, indent=2))
+        print(json.dumps(result, indent=2))
+        return 0 if result["error_rate"] < 0.01 else 1
+
+    if a.cmd == "feedback":
+        from .monitoring import FeedbackStore
+
+        store = FeedbackStore(a.file)
+        if a.action == "stats":
+            rows = store.all()
+            down = [r for r in rows if not r["helpful"]]
+            print(
+                json.dumps(
+                    {
+                        "total": len(rows),
+                        "unhelpful": len(down),
+                        "examples": [r["question"] for r in down[:5]],
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            rows = store.promote(a.cases, a.out)
+            print(
+                f"{len(rows)} candidate eval cases -> {a.out} (label expected_sources, then append to {a.cases})"
+            )
+        return 0
 
     if a.cmd == "ingest":
         from .chunking import load_directory
@@ -265,38 +358,23 @@ def main(argv: list[str] | None = None) -> int:
 
         from .bench import bench, to_markdown
         from .evals import load_cases
-        from .llm import ClaudeLLM, FakeLLM, HFLocalLLM
         from .retrieval import Index, get_embedder
-        from .router import CascadeLLM
 
-        def small():
-            return HFLocalLLM(a.base, adapter=",".join(x for x in (a.adapter, a.dpo_adapter) if x))
-
-        def strong():
-            return (
-                HFLocalLLM(a.large, max_new_tokens=200)
-                if a.fallback == "local-large"
-                else ClaudeLLM(model=a.model)
-            )
-
-        makers = {
-            "offline": lambda: FakeLLM(),
-            "local": lambda: HFLocalLLM(a.base),
-            "local-sft": lambda: HFLocalLLM(a.base, adapter=a.adapter),
-            "local-dpo": lambda: HFLocalLLM(a.base, adapter=f"{a.adapter},{a.dpo_adapter}"),
-            "local-distill": lambda: HFLocalLLM(a.base, adapter=a.distill_adapter),
-            "local-sft-int8": lambda: HFLocalLLM(a.base, adapter=a.adapter, quantize_int8=True),
-            "local-large": lambda: HFLocalLLM(a.large, max_new_tokens=200),
-            "claude": lambda: ClaudeLLM(model=a.model),
-            "cascade": lambda: CascadeLLM(small(), strong()),
-        }
+        makers = bench_makers(a)
         index = Index.load(a.index, get_embedder(a.embedder))
+        unknown = [n for n in a.backends.split(",") if n not in makers]
+        if unknown:
+            raise SystemExit(f"unknown backends: {unknown}; choose from {sorted(makers)}")
         backends = {n: makers[n] for n in a.backends.split(",")}  # factories: load one model at a time
         dump: dict = {}
-        rows = bench(index, backends, load_cases(a.cases), k=a.k, dump=dump)
-        if a.dump:
-            Path(a.dump).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.dump).write_text(json.dumps({"metrics": rows, "answers": dump}, indent=1))
+
+        def save(rows: list[dict]) -> None:  # after every backend, so a crash keeps finished results
+            if a.dump:
+                Path(a.dump).parent.mkdir(parents=True, exist_ok=True)
+                Path(a.dump).write_text(json.dumps({"metrics": rows, "answers": dump}, indent=1))
+
+        rows = bench(index, backends, load_cases(a.cases), k=a.k, dump=dump, on_row=save)
+        save(rows)
         md = to_markdown(rows)
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(md + "\n")

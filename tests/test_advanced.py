@@ -52,12 +52,25 @@ def test_reranker_in_pipeline(index):
     assert len(hits) == 3 and hits[0].chunk.source == "api.md"
 
 
-def test_query_rewrite_fusion(index):
-    p = RAGPipeline(index, FakeLLM(), k=3, rewriter=FakeLLM())
-    assert p.retrieve("Can I get my money back on a yearly plan?")[0].chunk.source in {
-        "refunds.md",
-        "pricing.md",
-    }
+class _Rewriter:
+    """What a real rewriter model returns for a paraphrased question (fixed here, so the test is offline)."""
+
+    def structured(self, system, prompt, schema):
+        return schema(
+            queries=["annual plan refund policy"],
+            sub_questions=[],
+            hypothetical_answer="Annual plans can be refunded pro-rata within the first 60 days.",
+        )
+
+
+def test_query_rewrite_fixes_paraphrase_miss(index):
+    q = "Can I get my money back on a yearly plan?"
+    # "money back" shares no keyword with "refund": plain hybrid search misses the refunds doc...
+    plain = [h.chunk.source for h in RAGPipeline(index, FakeLLM(), k=3).retrieve(q)]
+    assert "refunds.md" not in plain
+    # ...and query rewriting (multi-query + HyDE, fused with RRF) brings it back.
+    rewritten = [h.chunk.source for h in RAGPipeline(index, FakeLLM(), k=3, rewriter=_Rewriter()).retrieve(q)]
+    assert "refunds.md" in rewritten
     assert fused_search(index, ["refund", "annual plan refund"], k=2)
 
 
@@ -272,3 +285,44 @@ def test_local_hf_model_end_to_end(index, tmp_path):
     llm = HFLocalLLM("HuggingFaceTB/SmolLM2-135M-Instruct", adapter=str(tmp_path / "sft"), max_new_tokens=40)
     r = RAGPipeline(index, llm, k=3).ask("How much does the Growth plan cost per month?")
     assert isinstance(r.answer, str) and r.backend.startswith("SmolLM2")
+
+
+def test_wilson_interval_shrinks_with_more_questions():
+    from ragforge.bench import wilson_halfwidth
+
+    small, large = wilson_halfwidth(0.65, 17), wilson_halfwidth(0.65, 105)
+    assert 0.2 < small < 0.3
+    assert 0.08 < large < 0.1
+    assert wilson_halfwidth(0.0, 0) == 0.0
+
+
+def test_every_bench_backend_has_its_arguments(monkeypatch):
+    """Each backend factory must only read options the bench parser defines (no model is loaded)."""
+    import ragforge.llm as llm_mod
+    from ragforge import cli
+
+    built = []
+    monkeypatch.setattr(llm_mod, "HFLocalLLM", lambda *a, **k: built.append((a, k)) or llm_mod.FakeLLM())
+    names = (
+        "offline,local,local-sft,local-dpo,local-distill,local-qwen,local-qwen-sft,local-sft-int8,local-large"
+    )
+    makers = cli.bench_makers(
+        cli.build_parser().parse_args(["bench", "--backends", names, "--dpo-adapter", "d"])
+    )
+    for name in names.split(","):
+        makers[name]()  # AttributeError here = a missing CLI argument
+    assert len(built) == 8
+
+
+def test_mcnemar_paired_test():
+    from ragforge.bench import mcnemar_p
+
+    a = [True] * 60 + [False] * 40
+    assert mcnemar_p(a, a) == (0, 0, 1.0)
+    b = [True] * 60 + [True] * 25 + [False] * 15  # b fixes 25 of a's misses, breaks none
+    wins, losses, p = mcnemar_p(a, b)
+    assert (wins, losses) == (25, 0) and p < 0.001
+    c = a[:]  # 20 vs 13 disagreements: a real-looking gap that is still noise
+    c[60:80] = [True] * 20
+    c[:13] = [False] * 13
+    assert mcnemar_p(a, c)[2] > 0.05

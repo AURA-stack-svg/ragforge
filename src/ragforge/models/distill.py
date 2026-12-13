@@ -11,6 +11,11 @@ Three flavours, all in this repo:
    generates its own completions and the teacher scores every token (generalized JSD).
    Fixes the train/test mismatch of (1) and (2): the student learns from its *own*
    mistakes. Teacher and student must share a tokenizer (e.g. SmolLM2-360M -> 135M).
+
+Lesson from v0.3: distilling from a teacher that was never fine-tuned on this task taught the
+student nothing (6% answer accuracy): the teacher didn't know the JSON format either. The recipe
+now is SFT both models first, then distill the SFT'd teacher into the SFT'd student, so the
+student gets the bigger model's judgement on top of the format it already knows.
 """
 
 from __future__ import annotations
@@ -32,6 +37,8 @@ def train_on_policy(
     beta: float = 0.5,
     temperature: float = 0.9,
     max_completion_length: int = 160,  # our answers are ~100 tokens; caps teacher/student logit memory
+    teacher_adapter: str | None = None,
+    student_adapter: str | None = None,
 ) -> dict:
     from datasets import Dataset
     from trl import DistillationConfig, DistillationTrainer
@@ -39,6 +46,8 @@ def train_on_policy(
     from .sft import lora_config
 
     prompts = [{"prompt": r["messages"][:-1]} for r in rows]
+    teacher_model = _merged(teacher, teacher_adapter) if teacher_adapter else teacher
+    student_model = _merged(student, student_adapter) if student_adapter else student
     args = DistillationConfig(
         output_dir=str(out_dir),
         max_steps=max_steps,
@@ -53,8 +62,8 @@ def train_on_policy(
         gradient_checkpointing=True,
     )
     trainer = DistillationTrainer(
-        model=student,
-        teacher_model=teacher,
+        model=student_model,
+        teacher_model=teacher_model,
         args=args,
         train_dataset=Dataset.from_list(prompts),
         peft_config=lora_config(),
@@ -63,9 +72,17 @@ def train_on_policy(
     trainer.save_model(str(out_dir))
     losses = [h["loss"] for h in trainer.state.log_history if "loss" in h]
     return {
-        "teacher": teacher,
-        "student": student,
+        "teacher": teacher + (f"+{teacher_adapter}" if teacher_adapter else ""),
+        "student": student + (f"+{student_adapter}" if student_adapter else ""),
         "steps": result.global_step,
         "first_loss": losses[0] if losses else None,
         "final_loss": losses[-1] if losses else None,
     }
+
+
+def _merged(base: str, adapter: str):
+    """Load a base model with a LoRA adapter merged in (a fine-tuned teacher or student)."""
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM
+
+    return PeftModel.from_pretrained(AutoModelForCausalLM.from_pretrained(base), adapter).merge_and_unload()
