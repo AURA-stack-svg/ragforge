@@ -1,5 +1,7 @@
 # RAGForge
 
+[![ci](https://github.com/AURA-stack-svg/ragforge/actions/workflows/ci.yml/badge.svg)](https://github.com/AURA-stack-svg/ragforge/actions/workflows/ci.yml) ![python](https://img.shields.io/badge/python-3.11%2B-blue) ![license](https://img.shields.io/badge/license-MIT-green)
+
 **Production-style Retrieval-Augmented Generation, with an eval harness that gates CI.**
 
 Most RAG demos stop at "embed, search, prompt". RAGForge covers what teams ask for in interviews and job posts:
